@@ -2,3 +2,11 @@
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+.DS_Store
+
+# Saidas de dado (planilhas, exports) nunca devem ser versionadas: o pipeline so grava
+# em Delta Lake / SharePoint, nunca dentro do repositorio.
+*.xlsx
+*.xls
+*.csv
+*.parquet
