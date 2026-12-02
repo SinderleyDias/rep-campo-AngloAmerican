@@ -136,9 +136,10 @@ equivalente em Databricks Secrets.
    de todos os notebooks).
 2. Preencher os campos obrigatórios: `nome_exibicao`, `campanha_api`, `source_project_sql`,
    `sharepoint_depara_folder`/`depara_filename`, `sharepoint_vsol_bruto_folder`,
-   `sharepoint_escopo_folder`/`escopo_filename`/`escopo_sheet_names`, `grupos_solo`/`grupos_asub`/
-   `mapa_grupo_asub` (grupos de parâmetros planejados por matriz — específico da estrutura da planilha de
-   escopo daquele projeto), `sharepoint_envio_folder`, `sharepoint_qaqc_folder`, `link_base_teams`.
+   `sharepoint_escopo_folder`/`escopo_filename_api`/`escopo_filename_vsol`/`escopo_sheet_names`
+   (planilha de escopo contratado, um arquivo por fonte — grupos de parâmetros são lidos
+   dinamicamente das colunas da aba `Pontos`), `sharepoint_envio_folder`, `sharepoint_qaqc_folder`,
+   `link_base_teams`.
 3. Cadastrar os segredos do novo projeto (`teams_webhook_resumo_secret`, `teams_webhook_tecnico_secret`)
    em Databricks Secrets (ou `.env` local).
 4. Criar os agendamentos dos dois Jobs (Campo e VSOL) com `projeto=<chave nova>`.
