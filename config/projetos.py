@@ -42,38 +42,12 @@ PROJETOS = {
             "General/06 - Análise de dados/Suporte Digital/Barro Alto/"
             "Investigação Confirmatória/Escopo Contrato"
         ),
-        "escopo_filename": "Pontos_IC_BA_SETOR 3 e Posto.xlsx",
+        # Dois arquivos separados por fonte (Campo API x VSOL), mesma pasta acima
+        "escopo_filename_api": "AA_BA_IC_Plano de Amostragem_Campo.xlsx",
+        "escopo_filename_vsol": "AA_BA_IC_Plano de Amostragem_VSOL.xlsx",
         "escopo_sheet_names": {
-            "escopo": "EscopoCampoAnalises",
-            "solo": "SOLO",
-            "asub": "ASUB",
-        },
-
-        # Grupos de parâmetros planejados por matriz (colunas da aba SOLO/ASUB
-        # do arquivo de escopo acima) — específico da estrutura desse arquivo,
-        # revisar ao cadastrar um projeto novo com planilha de escopo diferente
-        "grupos_solo": [
-            "Metais (CONAMA 420)", "Ions", "pH", "VOC", "SVOC", "TPH Fingerprint", "PCB",
-        ],
-        "grupos_asub": [
-            "Metais Totais", "Metais Dissolvidos", "Ions", "VOC", "SVOC",
-            "TPH FP", "Nitrogênio amoniacal", "Nitrato", "Coliformes", "E.coli", "DBO", "DQO",
-        ],
-        # De-para entre o nome da coluna na aba ASUB e o valor de "Planejamento"
-        # usado no EscopoCampoAnalises (nomes não batem 1:1 — ver notebook 03)
-        "mapa_grupo_asub": {
-            "Metais Totais": "Metais Totais",
-            "Metais Dissolvidos": "Metais Dissolvidos",
-            "Ions": "Ions",
-            "VOC": "VOC",
-            "SVOC": "SVOC",
-            "TPH FP": "TPH",
-            "Nitrogênio amoniacal": "Nitrogênio Amoniacal",
-            "Nitrato": "Metais Totais",
-            "Coliformes": "Coliformes Totais",
-            "E.coli": "Escherichia coli (E. coli)",
-            "DBO": "DBO",
-            "DQO": "DQO",
+            "escopo": "Escopo",
+            "pontos": "Pontos",
         },
 
         # Entrega final (notebook 04)
@@ -130,16 +104,12 @@ PROJETOS = {
 
         "sharepoint_escopo_folder": None, #("General/06 - Análise de dados/Suporte Digital/Barro Alto/Investigação Confirmatória/Escopo Contrato") ,
 
-        "escopo_filename": None,  # TODO
+        "escopo_filename_api": None,  # TODO
+        "escopo_filename_vsol": None,  # TODO
         "escopo_sheet_names": {
-            "escopo": "EscopoCampoAnalises",  # TODO: confirmar se o nome da aba é o mesmo
-            "solo": "SOLO",
-            "asub": "ASUB",
+            "escopo": "Escopo",  # TODO: confirmar se o nome da aba é o mesmo
+            "pontos": "Pontos",
         },
-
-        "grupos_solo": [],  # TODO: colunas de grupo de parâmetro da aba SOLO do escopo CDM
-        "grupos_asub": [],  # TODO: idem para ASUB
-        "mapa_grupo_asub": {},  # TODO: de-para coluna ASUB -> "Planejamento" do escopo CDM
 
         "sharepoint_envio_folder": ("General/06 - Análise de dados/Suporte Digital/CODEMIN/Investigação Confirmatória/Edds Semanais"),
 
@@ -174,11 +144,9 @@ PROJETOS = {
 
         # Sem planilha de escopo (notebook 03 nao roda)
         "sharepoint_escopo_folder": None,
-        "escopo_filename": None,
+        "escopo_filename_api": None,
+        "escopo_filename_vsol": None,
         "escopo_sheet_names": {},
-        "grupos_solo": [],
-        "grupos_asub": [],
-        "mapa_grupo_asub": {},
 
         "sharepoint_envio_folder": (
             "General/06 - Análise de dados/Suporte Digital/CODEMIN/Background/Edds Semanais"
