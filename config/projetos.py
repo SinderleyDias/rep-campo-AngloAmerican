@@ -33,9 +33,13 @@ PROJETOS = {
         "depara_filename": "Depara_1233_IC_BA.xlsx",
 
         # Pasta onde o Power Automate pousa o Excel bruto da VSOL (notebook 01_extracao_excel).
-        # Mesma pasta pros dois projetos (BA e CDM) -- quem separa o projeto e o proprio
-        # conteudo do arquivo (coluna "Proposta Comercial"), nao a pasta. Ver docs/vsol-integracao.md.
-        "sharepoint_vsol_bruto_folder": "General/06 - Análise de dados/Suporte Digital/dados_brutos_vsol",
+        # Pasta exclusiva deste projeto -- o Power Automate ja resolve BA x CDM pelo assunto do
+        # e-mail (ou por onde o arquivo foi colocado manualmente) antes de salvar aqui, entao esta
+        # pasta so recebe arquivo da BA. Ver docs/vsol-integracao.md.
+        "sharepoint_vsol_bruto_folder": (
+            "General/06 - Análise de dados/Suporte Digital/Barro Alto/"
+            "Investigação Confirmatória/Dados Brutos Vsol"
+        ),
 
         # Escopo contratado / planejamento de amostragem (notebook 03)
         "sharepoint_escopo_folder": (
@@ -98,9 +102,11 @@ PROJETOS = {
         "depara_filename": "Depara_1233_IC_BA.xlsx",
 
         # Pasta onde o Power Automate pousa o Excel bruto da VSOL (notebook 01_extracao_excel).
-        # Mesma pasta pros dois projetos (BA e CDM) -- quem separa o projeto e o proprio
-        # conteudo do arquivo (coluna "Proposta Comercial"), nao a pasta. Ver docs/vsol-integracao.md.
-        "sharepoint_vsol_bruto_folder": "General/06 - Análise de dados/Suporte Digital/dados_brutos_vsol",
+        # Pasta exclusiva deste projeto -- ver nota equivalente na entrada de 1233_IC_BA.
+        "sharepoint_vsol_bruto_folder": (
+            "General/06 - Análise de dados/Suporte Digital/CODEMIN/"
+            "Investigação Confirmatória/Dados Brutos Vsol"
+        ),
 
         "sharepoint_escopo_folder": None, #("General/06 - Análise de dados/Suporte Digital/Barro Alto/Investigação Confirmatória/Escopo Contrato") ,
 

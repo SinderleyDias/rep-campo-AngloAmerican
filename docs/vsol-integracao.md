@@ -17,26 +17,33 @@ A VSOL entrega resultado de duas formas, com colunas diferentes entre si:
 1. **E-mail semanal** — planilha com duas abas relacionadas, `SYS_Sample` e `SYS_SampleAnalysis`.
 2. **Download do portal** — planilha única, achatada (uma linha por amostra × parâmetro).
 
-**Decisão de escopo**: o formato do e-mail ainda está sendo validado pelo laboratório e fica **fora do
-escopo desta primeira etapa**. Este documento cobre a incorporação da fonte **portal/site**. A seção 13
-lista o que falta pro e-mail quando ele voltar a ser prioridade.
+**Decisão de escopo (histórico)**: na primeira etapa deste documento, o formato do e-mail ainda estava
+sendo validado pelo laboratório e ficou fora de escopo — só o portal/site foi coberto. Isso mudou: o
+laboratório confirmou o formato do e-mail em 2026-09-15 (seção 3.2), e a partir de 2026-12-07 o e-mail
+passou a ser o **gatilho principal** do pipeline (seção 11), com o portal/site mantido como formato
+alternativo que o widget `formato` do `01_extracao_excel.ipynb` também sabe ler. A seção 13 lista o que
+ainda falta.
 
 ### Pasta de pouso no SharePoint (dado bruto da VSOL)
 
-Site `1233_BR_SE_AA_PGRH_GAC_BACKGROUND`, pasta:
+**Revisão 2026-12-07**: esta seção substitui o desenho original (pasta única compartilhada). O
+gatilho do laboratório é por e-mail, não pelo portal/site (ver seção 11), e cada projeto passou a
+ter sua própria pasta de pouso — tanto para o anexo que o Power Automate salva automaticamente
+quanto para quando o Sinderley solta um arquivo manualmente.
 
-```
-General/06 - Análise de dados/Suporte Digital/dados_brutos_vsol
-```
+Site `1233_BR_SE_AA_PGRH_GAC_BACKGROUND`:
 
-([link completo](https://waterltda.sharepoint.com/sites/1233_BR_SE_AA_PGRH_GAC_BACKGROUND/Documentos%20Compartilhados/Forms/AllItems.aspx?id=%2Fsites%2F1233%5FBR%5FSE%5FAA%5FPGRH%5FGAC%5FBACKGROUND%2FDocumentos%20Compartilhados%2FGeneral%2F06%20%2D%20An%C3%A1lise%20de%20dados%2FSuporte%20Digital%2Fdados%5Fbrutos%5Fvsol) — Sinderley vai adicionar os arquivos de exemplo/reais aqui.)
+- **BA**: `General/06 - Análise de dados/Suporte Digital/Barro Alto/Investigação Confirmatória/Dados Brutos Vsol`
+- **CDM**: `General/06 - Análise de dados/Suporte Digital/CODEMIN/Investigação Confirmatória/Dados Brutos Vsol`
 
-**Importante**: essa pasta é **compartilhada entre os dois projetos** (BA e CDM caem no mesmo lugar,
-já que é a VSOL quem estrutura a entrega, não o pipeline) — diferente de `sharepoint_depara_folder`,
-`sharepoint_escopo_folder` e `sharepoint_envio_folder`, que hoje são valores distintos por entrada em
-`config/projetos.py`. Ao cadastrar essa pasta em config, ela provavelmente vai repetir o mesmo valor nas
-duas entradas (`1233_IC_BA` e `1233_IC_CDM`) — o que resolve o projeto é o conteúdo do arquivo
-(`Proposta Comercial`), não a pasta onde ele está.
+Cadastradas em `config/projetos.py` em `sharepoint_vsol_bruto_folder` — agora um valor **distinto
+por projeto**, igual a `sharepoint_depara_folder`/`sharepoint_escopo_folder`/`sharepoint_envio_folder`
+(diferente do desenho anterior, em que as duas entradas apontavam pra mesma pasta compartilhada).
+
+A pasta antiga (`General/06 - Análise de dados/Suporte Digital/dados_brutos_vsol`) deixa de receber
+anexo automaticamente e passa a ser o destino de **fallback**: quando o Power Automate recebe um
+e-mail da VSOL mas não consegue identificar o projeto pelo assunto (ver seção 11), o anexo é salvo
+ali, sem disparar nenhum Job, e um aviso é enviado ao Teams pra revisão manual.
 
 ## 2. Decisões já fechadas (resumo)
 
@@ -354,31 +361,50 @@ alteração em `02_limpeza.ipynb`, `03_validacoes.ipynb` ou `04_envio_sharepoint
 
 ## 11. Power Automate
 
-**Dois flows separados**, porque um trigger de e-mail e um trigger de arquivo-criado-no-SharePoint não
-cabem no mesmo flow:
+**Revisão 2026-12-07** — arquitetura trocada: a pasta de pouso deixou de ser compartilhada (seção 1) e
+o roteamento por projeto passou a acontecer no próprio Power Automate, pelo assunto do e-mail, não mais
+pelo conteúdo do Excel (`Proposta Comercial`). Três flows:
 
-- **Flow A — "VSOL: pousar anexo do e-mail"** (novo, cobre a entrega semanal automática). Gatilho "Quando
-  um novo e-mail chega (V3)" na caixa que recebe os e-mails da VSOL, filtrado por remetente/assunto →
-  ação "Salvar anexo" gravando o `.xlsx` do e-mail direto na pasta
-  `General/06 - Análise de dados/Suporte Digital/dados_brutos_vsol` (site
-  `1233_BR_SE_AA_PGRH_GAC_BACKGROUND` — ver seção 3). Esse flow só pousa o arquivo, não chama o
-  Databricks.
-- **Flow B — "VSOL: disparar Job"** (já documentado antes, inalterado). Gatilho "Quando um arquivo é
-  criado ou modificado" na mesma pasta `dados_brutos_vsol` → **duas** ações HTTP chamando
-  `POST /api/2.1/jobs/run-now` do Databricks (uma pra cada projeto), com o `job_id` do Job "VSOL (Excel)",
-  o parâmetro `arquivo` = caminho do arquivo que disparou o gatilho (igual nas duas chamadas), e
-  `projeto` = `1233_IC_BA` numa chamada e `1233_IC_CDM` na outra.
+- **Flow 1 — "VSOL: recebimento e-mail"** (novo). Gatilho "Quando um novo e-mail chega (V3)", filtro:
+  remetente contém `vsolgroup.com` **e** tem anexo (não filtra por pessoa — a VSOL envia de
+  remetentes diferentes). O assunto sempre traz o projeto por extenso (ex.: `Envio de EDD - Projeto -
+  Projeto_1233_IC_BA`), confirmado em e-mails reais recebidos:
+  - Assunto contém `Projeto_1233_IC_BA` → ação "Salvar anexo" na pasta BA (seção 1).
+  - Assunto contém `Projeto_1233_IC_CDM` → ação "Salvar anexo" na pasta CDM (seção 1).
+  - Não bate com nenhum dos dois → salva na pasta antiga (`dados_brutos_vsol`, agora o fallback "não
+    identificado") e dispara um aviso simples no Teams (webhook próprio ou reaproveitando um dos
+    webhooks já cadastrados) pra revisão manual. Não dispara nenhum Job.
+  - Logo após salvar (projeto identificado), **sem esperar o Job rodar ou terminar**: cria um card no
+    Microsoft Planner — plano `0010_BR_TC_WST_SUPORTE_DIGITAL`, atribuído a
+    `sinderley.dias@waterservicestech.com`, título no estilo de tarefas já existentes no plano (ex.:
+    "Importar EDD VSOL {projeto} - CAC {numero} no HGA"). Criado sempre, mesmo que o Job venha a falhar
+    depois — a atividade de importar no HGA existe de qualquer forma assim que o e-mail chega (ver
+    seção 13).
+- **Flow 2a — "VSOL: disparar Job (BA)"**. Gatilho "Quando um arquivo é criado" na pasta BA → **uma**
+  ação HTTP `POST /api/2.1/jobs/run-now` do Databricks, `job_id` do Job "VSOL (Excel)",
+  `projeto=1233_IC_BA`, `arquivo` = nome do arquivo que disparou o gatilho.
+- **Flow 2b — "VSOL: disparar Job (CDM)"**. Igual ao 2a, na pasta CDM, `projeto=1233_IC_CDM`.
 
-Como o gatilho do Flow B é "arquivo apareceu na pasta" e não "e-mail chegou", ele dispara do mesmo jeito
-se o arquivo foi pousado pelo Flow A **ou** copiado manualmente pra lá (ex.: o Sinderley recebendo o
-Excel por outro canal e subindo direto na pasta) — não precisa de lógica nova pra isso, é consequência
-natural de como o Flow B já foi desenhado. O widget `formato` do `01_extracao_excel.ipynb` (seção 9)
-detecta sozinho se o arquivo pousado é SITE ou E-MAIL — nenhum dos dois flows precisa saber ou informar
-o formato.
+Os Flows 2a/2b substituem o flow único que existia antes (arquivo criado em `dados_brutos_vsol` →
+sempre as duas chamadas HTTP, uma por projeto). Como agora cada pasta é exclusiva de um projeto, só uma
+chamada HTTP é necessária por disparo — e o mecanismo serve tanto pro arquivo que o Flow 1 salvou quanto
+pra quando o Sinderley solta um arquivo manualmente na pasta do projeto certo.
 
-Autenticação dessa chamada (token/PAT do Databricks) deve ser resolvida com o mesmo padrão de segredos já
+O widget `formato` do `01_extracao_excel.ipynb` (seção 9) continua detectando sozinho se o arquivo
+pousado é SITE ou E-MAIL — nenhum flow precisa saber ou informar o formato.
+
+Autenticação da chamada ao Databricks (token/PAT) deve ser resolvida com o mesmo padrão de segredos já
 usado no projeto (`config/secrets.py` para o lado do notebook; do lado do Power Automate, guardar como
 conexão segura, não como texto no corpo do flow).
+
+**Notificação pós-Job**: não há um quarto flow. Os dois cards ("resumo" e "técnico") que
+`04_envio_sharepoint.ipynb` já dispara ao final do Job (via webhook, seção 12) ganharam os campos
+`laboratorio` ("Campo"/"VSOL") e `status_importacao` ("Tratamento concluído — aguardando importação no
+HGA") — valem pras **duas fontes**, já que o Excel da Campo também precisa ser importado manualmente no
+HGA depois do envio, não só o da VSOL. A diferença entre as fontes fica só no `laboratorio` do card; só
+a criação do card no **Planner** (seção acima) é exclusiva da VSOL, porque só ela passa pelo Flow 1
+(e-mail) — a Campo roda por agendamento, sem gatilho de e-mail. O ajuste visual do cartão (Adaptive
+Card) é feito direto no Power Automate.
 
 ## 12. Convenção de nome de arquivo / rastreabilidade da fonte
 
@@ -394,12 +420,12 @@ conexão segura, não como texto no corpo do flow).
 1. ~~E-mail (`SYS_Sample`/`SYS_SampleAnalysis`) — fora de escopo~~ — **resolvido, em desenvolvimento**: o
    laboratório confirmou o formato (seção 3.2), mapeamento pro canônico desenhado (seção 4), branch
    `formato=email` sendo implementado em `01_extracao_excel.ipynb`.
-1a. **Bloqueante restante do e-mail: `Proposta Comercial` ainda não chegou em nenhum arquivo real.** O
-   laboratório confirmou que vai adicionar (mesmo texto/valores do SITE), mas os 10 arquivos históricos
-   analisados não têm essa coluna. O código do branch `email` já está escrito assumindo que ela vai
-   existir em `SYS_Sample` (mesma lógica de filtro por campanha do SITE) — mas **não dá pra testar o
-   filtro de campanha ponta a ponta com dado real até o laboratório mandar o primeiro arquivo com a
-   coluna**. Falha alto e claro se a coluna não existir (em vez de silenciosamente processar tudo).
+1a. ~~Bloqueante restante do e-mail: `Proposta Comercial` ainda não chegou em nenhum arquivo real~~ —
+   **resolvido por fora (2026-12-07)**: deixou de ser bloqueante. O projeto agora é resolvido pelo
+   Power Automate (pasta de pouso exclusiva por projeto, roteada pelo assunto do e-mail — seção 11)
+   antes do arquivo chegar ao notebook. `01_extracao_excel.ipynb` passou a tratar a coluna como
+   opcional: quando presente, ainda filtra por ela (checagem extra); quando ausente, confia no widget
+   `projeto` e pula o filtro por linha, sem bloquear a carga.
 1b. ~~Pedir à VSOL 3 colunas hoje ausentes no export do SITE~~ — **resolvido pelo formato e-mail**, ver
    seção 4. Não vale mais a pena pedir ao SITE.
 1c. **Devolver pro laboratório o caso do `CAC4567_2026 REV.xlsx`** (seção 3.2) — 2 amostras
@@ -416,13 +442,19 @@ conexão segura, não como texto no corpo do flow).
 4. Definir a convenção exata de nome de pasta Bronze da VSOL — já esboçado como `vsolSITE_<timestamp>`
    (SITE) / `vsolEMAIL_<timestamp>` (e-mail) no rascunho de `01_extracao_excel.ipynb` — e o mecanismo de
    `processado/<data>/` no SharePoint (mover arquivo após sucesso, ainda não implementado no rascunho).
-5. ~~Cadastrar `sharepoint_vsol_bruto_folder` em `config/projetos.py`~~ — **resolvido**, já existe nas
-   duas entradas (`1233_IC_BA`/`1233_IC_CDM`).
+5. ~~Cadastrar `sharepoint_vsol_bruto_folder` em `config/projetos.py`~~ — **resolvido**, agora com valor
+   **distinto** por projeto (`1233_IC_BA`/`1233_IC_CDM`), cada um apontando pra sua própria pasta
+   (seção 1).
 6. ~~Decidir como `03_validacoes.ipynb` vai ler o Silver da VSOL~~ — **resolvido**: widget `fonte`
    adicionado direto em `02_limpeza.ipynb` e `03_validacoes.ipynb` (ver seção 8), sem duplicar notebook.
    Falta só testar com dado real.
-7. Configurar o Flow A do Power Automate (e-mail → SharePoint, seção 11) — fora deste repositório, mas
-   documentado aqui pra referência; o Flow B (arquivo → Databricks) já estava desenhado antes.
+7. **Construir os 3 flows do Power Automate (seção 11)** — fora deste repositório: Flow 1 (e-mail →
+   pasta por projeto + card no Planner), Flow 2a/2b (arquivo criado → `run-now` do projeto). Os dois
+   últimos substituem o flow único de "arquivo criado → 2 HTTP" que já existia em produção.
+8. **CDM — completar `config/projetos.py`** antes do Job VSOL de CDM rodar de ponta a ponta:
+   `escopo_filename_vsol`, `sharepoint_escopo_folder`, `teams_webhook_resumo_secret`/
+   `teams_webhook_tecnico_secret` (hoje `TODO`). Pré-requisito separado — não bloqueia construir as
+   pastas/flows da seção 11 para os dois projetos desde já.
 
 ## 14. Estudo do arquivo real do SITE (referência)
 
