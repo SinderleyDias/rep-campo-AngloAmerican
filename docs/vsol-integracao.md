@@ -365,7 +365,10 @@ alteração em `02_limpeza.ipynb`, `03_validacoes.ipynb` ou `04_envio_sharepoint
 o roteamento por projeto passou a acontecer no próprio Power Automate, pelo assunto do e-mail, não mais
 pelo conteúdo do Excel (`Proposta Comercial`). Três flows:
 
-- **Flow 1 — "VSOL: recebimento e-mail"** (novo). Gatilho "Quando um novo e-mail chega (V3)", filtro:
+- **Flow 1 — "VSOL: recebimento e-mail"** (novo). Gatilho "Quando um novo e-mail chega (V3)" na caixa
+  compartilhada `edds@waterservicestech.com` (não é a caixa pessoal do Sinderley — no trigger do Power
+  Automate, usar a opção de caixa compartilhada/"shared mailbox", apontando pra esse endereço, e
+  garantir que a conta usada na conexão do Outlook tem permissão de acesso a essa caixa). Filtro:
   remetente contém `vsolgroup.com` **e** tem anexo (não filtra por pessoa — a VSOL envia de
   remetentes diferentes). O assunto sempre traz o projeto por extenso (ex.: `Envio de EDD - Projeto -
   Projeto_1233_IC_BA`), confirmado em e-mails reais recebidos:
