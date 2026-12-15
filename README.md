@@ -138,7 +138,9 @@ equivalente em Databricks Secrets.
    `sharepoint_depara_folder`/`depara_filename`, `sharepoint_vsol_bruto_folder`,
    `sharepoint_escopo_folder`/`escopo_filename_api`/`escopo_filename_vsol`/`escopo_sheet_names`
    (planilha de escopo contratado, um arquivo por fonte — grupos de parâmetros são lidos
-   dinamicamente das colunas da aba `Pontos`), `sharepoint_envio_folder`, `sharepoint_qaqc_folder`,
+   dinamicamente das colunas da aba `Pontos`), `sharepoint_envio_folder_api`/
+   `sharepoint_envio_folder_vsol` (pasta de entrega final, separada por fonte — ver `EDDs/Campo` e
+   `EDDs/VSOL/EDDs Tratados` em `docs/vsol-integracao.md`), `sharepoint_qaqc_folder`,
    `link_base_teams`.
 3. Cadastrar os segredos do novo projeto (`teams_webhook_resumo_secret`, `teams_webhook_tecnico_secret`)
    em Databricks Secrets (ou `.env` local).

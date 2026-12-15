@@ -31,14 +31,27 @@ gatilho do laboratório é por e-mail, não pelo portal/site (ver seção 11), e
 ter sua própria pasta de pouso — tanto para o anexo que o Power Automate salva automaticamente
 quanto para quando o Sinderley solta um arquivo manualmente.
 
+**Revisão 2026-12-15**: a pasta "Dados Brutos Vsol" foi substituída pela estrutura `EDDs/`, que
+também organiza a entrega final (ver seção 9/12). Dentro de "Investigação Confirmatória" de cada
+projeto:
+
+```text
+EDDs/
+├── Campo/                        ← entrega final da fonte Campo (04_envio_sharepoint)
+└── VSOL/
+    ├── EDDs Tratados/            ← entrega final da fonte VSOL (04_envio_sharepoint)
+    └── EDDs Brutos Recebidos/    ← pouso do Excel bruto da VSOL (01_extracao_excel)
+```
+
 Site `1233_BR_SE_AA_PGRH_GAC_BACKGROUND`:
 
-- **BA**: `General/06 - Análise de dados/Suporte Digital/Barro Alto/Investigação Confirmatória/Dados Brutos Vsol`
-- **CDM**: `General/06 - Análise de dados/Suporte Digital/CODEMIN/Investigação Confirmatória/Dados Brutos Vsol`
+- **BA**: `General/06 - Análise de dados/Suporte Digital/Barro Alto/Investigação Confirmatória/EDDs/VSOL/EDDs Brutos Recebidos`
+- **CDM**: `General/06 - Análise de dados/Suporte Digital/CODEMIN/Investigação Confirmatória/EDDs/VSOL/EDDs Brutos Recebidos`
 
-Cadastradas em `config/projetos.py` em `sharepoint_vsol_bruto_folder` — agora um valor **distinto
-por projeto**, igual a `sharepoint_depara_folder`/`sharepoint_escopo_folder`/`sharepoint_envio_folder`
-(diferente do desenho anterior, em que as duas entradas apontavam pra mesma pasta compartilhada).
+Cadastradas em `config/projetos.py` em `sharepoint_vsol_bruto_folder` — um valor **distinto
+por projeto**, igual a `sharepoint_depara_folder`/`sharepoint_escopo_folder`. A entrega final
+(`sharepoint_envio_folder_api`/`sharepoint_envio_folder_vsol`) também passou a apontar pra dentro
+dessa mesma estrutura `EDDs/`, uma pasta por fonte (seção 9/12).
 
 A pasta antiga (`General/06 - Análise de dados/Suporte Digital/dados_brutos_vsol`) deixa de receber
 anexo automaticamente e passa a ser o destino de **fallback**: quando o Power Automate recebe um
@@ -320,7 +333,7 @@ subpasta `processado/<data>/` depois que `01_extracao_excel` concluir com sucess
 | `01_extracao_excel.ipynb` | **Em desenvolvimento** (`notebooks/01_extracao_excel.ipynb`). Recebe `projeto`/`arquivo` como widget hoje; ganhando um terceiro widget `formato` (`"auto"`/`"site"`/`"email"`, default `"auto"` — detecta pelo nome das abas do arquivo baixado) pra decidir entre os dois branches de leitura. Branch SITE inalterado (aba única, filtra via `Proposta Comercial`, filtra pendentes `Situação == Recebida`, parseia qualificador). Branch E-MAIL novo: lê `SYS_Sample` + `SYS_SampleAnalysis`, faz o join, checa duplicidade amostra/parâmetro (seção 3.2), mapeia pro schema canônico (seção 4). Os dois branches convergem pro mesmo `df_bronze` antes da gravação — só a leitura/mapeamento muda. Não testado em Databricks real ainda (só validado localmente com pandas puro contra os 10 arquivos reais). |
 | `02_limpeza.ipynb` | **Editado, não duplicado** — ganhou o widget `fonte` (`"api"`/`"vsol"`) que só escolhe 2 caminhos de pasta (Bronze lida, Silver gravada) e uma pequena melhoria (matriz case-insensitive) que serve pras duas fontes. Toda a lógica de join/de-para/conversão continua uma só, compartilhada. Diff pequeno (~15 linhas) — não testado com dado VSOL real ainda. |
 | `03_validacoes.ipynb` | **Editado, não duplicado** — mesmo widget `fonte`, só nas 2 linhas que definiam o caminho de leitura do Silver/Bronze. Resto do notebook (validação de método/holding time/escopo) inalterado. Não testado com dado VSOL real ainda. |
-| `04_envio_sharepoint.ipynb` | **Inalterado, nenhuma mudança necessária.** Só varre `SILVER/export_continuo` por `export_df_*.xlsx`, não sabe nem precisa saber a origem. Convenção de nome ganha sufixo de fonte (seção 12), mas isso é só no nome do arquivo escrito por `03_validacoes`, não em código do `04`. |
+| `04_envio_sharepoint.ipynb` | **Editado (2026-12-15)** — continua só varrendo `SILVER/export_continuo` por `export_df_*.xlsx`, mas o envio ao SharePoint agora escolhe a pasta pelo widget `fonte`: `sharepoint_envio_folder_api` (`EDDs/Campo`) ou `sharepoint_envio_folder_vsol` (`EDDs/VSOL/EDDs Tratados`), em vez da antiga `sharepoint_envio_folder` única. Ver seção 1/12. |
 
 ## 10. Orquestração / Jobs no Databricks
 
@@ -414,9 +427,12 @@ Card) é feito direto no Power Automate.
 - Coluna `laboratorio` (já existe no schema canônico) carrega `"Campo"` ou `"VSOL"` por linha — não
   precisa de coluna nova, só garantir que não é descartada no tratamento.
 - Nome do arquivo final exportado ganha sufixo de fonte: `export_df_<data>_VSOL.xlsx` (e, por simetria,
-  poderia se tornar `export_df_<data>_CAMPO.xlsx` do lado da API, opcional). Já é compatível com o filtro
-  atual do `04_envio_sharepoint.ipynb`, que só exige `startswith("export_df_")` e `endswith(".xlsx")` —
-  nenhuma mudança de código necessária aí.
+  poderia se tornar `export_df_<data>_CAMPO.xlsx` do lado da API, opcional). Compatível com o filtro
+  do `04_envio_sharepoint.ipynb`, que só exige `startswith("export_df_")` e `endswith(".xlsx")`.
+- **Revisão 2026-12-15**: além do nome do arquivo, a fonte agora também separa a **pasta de destino**
+  no SharePoint — `04_envio_sharepoint.ipynb` envia pra `sharepoint_envio_folder_api` (`EDDs/Campo`)
+  quando `fonte == "api"`, ou `sharepoint_envio_folder_vsol` (`EDDs/VSOL/EDDs Tratados`) quando
+  `fonte == "vsol"` — em vez da antiga pasta única `sharepoint_envio_folder` (ver seção 1).
 
 ## 13. Itens abertos / próximos passos
 

@@ -38,7 +38,7 @@ PROJETOS = {
         # pasta so recebe arquivo da BA. Ver docs/vsol-integracao.md.
         "sharepoint_vsol_bruto_folder": (
             "General/06 - Análise de dados/Suporte Digital/Barro Alto/"
-            "Investigação Confirmatória/Dados Brutos Vsol"
+            "Investigação Confirmatória/EDDs/VSOL/EDDs Brutos Recebidos"
         ),
 
         # Escopo contratado / planejamento de amostragem (notebook 03)
@@ -54,10 +54,14 @@ PROJETOS = {
             "pontos": "Pontos",
         },
 
-        # Entrega final (notebook 04)
-        "sharepoint_envio_folder": (
+        # Entrega final (notebook 04) -- pasta separada por fonte dentro de EDDs/
+        "sharepoint_envio_folder_api": (
             "General/06 - Análise de dados/Suporte Digital/Barro Alto/"
-            "Investigação Confirmatória/Edds Semanais"
+            "Investigação Confirmatória/EDDs/Campo"
+        ),
+        "sharepoint_envio_folder_vsol": (
+            "General/06 - Análise de dados/Suporte Digital/Barro Alto/"
+            "Investigação Confirmatória/EDDs/VSOL/EDDs Tratados"
         ),
 
         # QAQC global (notebook 05) -- Excel consolidado de todas as checagens, roda com o dado
@@ -105,7 +109,7 @@ PROJETOS = {
         # Pasta exclusiva deste projeto -- ver nota equivalente na entrada de 1233_IC_BA.
         "sharepoint_vsol_bruto_folder": (
             "General/06 - Análise de dados/Suporte Digital/CODEMIN/"
-            "Investigação Confirmatória/Dados Brutos Vsol"
+            "Investigação Confirmatória/EDDs/VSOL/EDDs Brutos Recebidos"
         ),
 
         "sharepoint_escopo_folder": None, #("General/06 - Análise de dados/Suporte Digital/Barro Alto/Investigação Confirmatória/Escopo Contrato") ,
@@ -117,7 +121,15 @@ PROJETOS = {
             "pontos": "Pontos",
         },
 
-        "sharepoint_envio_folder": ("General/06 - Análise de dados/Suporte Digital/CODEMIN/Investigação Confirmatória/Edds Semanais"),
+        # Entrega final (notebook 04) -- pasta separada por fonte dentro de EDDs/
+        "sharepoint_envio_folder_api": (
+            "General/06 - Análise de dados/Suporte Digital/CODEMIN/"
+            "Investigação Confirmatória/EDDs/Campo"
+        ),
+        "sharepoint_envio_folder_vsol": (
+            "General/06 - Análise de dados/Suporte Digital/CODEMIN/"
+            "Investigação Confirmatória/EDDs/VSOL/EDDs Tratados"
+        ),
 
         # QAQC global (notebook 05) -- ver comentário equivalente na entrada de 1233_IC_BA
         "sharepoint_qaqc_folder": (
@@ -154,9 +166,12 @@ PROJETOS = {
         "escopo_filename_vsol": None,
         "escopo_sheet_names": {},
 
-        "sharepoint_envio_folder": (
+        # Sem VSOL neste projeto (so Campo) -- mesma pasta de sempre, so renomeada a chave pra
+        # ficar no mesmo formato dos projetos de IC (ver sharepoint_envio_folder_api/_vsol acima).
+        "sharepoint_envio_folder_api": (
             "General/06 - Análise de dados/Suporte Digital/CODEMIN/Background/Edds Semanais"
         ),
+        "sharepoint_envio_folder_vsol": None,
 
         # Sem QAQC (notebook 05 nao roda)
         "sharepoint_qaqc_folder": None,
