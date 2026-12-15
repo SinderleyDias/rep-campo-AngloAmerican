@@ -268,6 +268,12 @@ Mesma planilha de de-para já usada hoje (`depara_filename` / `sharepoint_depara
 `config/projetos.py`) — sem estrutura nova. Conforme os nomes de parâmetro da VSOL (`Identificação da
 Análise` no SITE) aparecerem sem mapeamento, adicionar as linhas correspondentes nessa mesma planilha.
 
+**Revisão 2026-12-15**: `sharepoint_depara_folder` mudou de pasta — saiu de dentro da pasta de cada
+projeto (`.../Investigação Confirmatória/Depara`) e passou para uma pasta única, compartilhada por
+todos os projetos, direto em `Suporte Digital`:
+`General/06 - Análise de dados/Suporte Digital/Depara`. O arquivo (`depara_filename`) e o
+mecanismo (planilha única pros três projetos) não mudam, só o caminho.
+
 ## 8. Estrutura do Data Lake
 
 Mantém o layout medallion já existente, só espelhando a origem dentro de cada camada:

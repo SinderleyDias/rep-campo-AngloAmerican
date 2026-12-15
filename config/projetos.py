@@ -25,11 +25,9 @@ PROJETOS = {
         # Filtro aplicado na query JDBC contra a tabela `station` (SQL Server)
         "source_project_sql": "AA Barro Alto - Investigacao Confirmatoria",
 
-        # De-para de Sample Name / Parâmetros (notebook 02)
-        "sharepoint_depara_folder": (
-            "General/06 - Análise de dados/Suporte Digital/Barro Alto/"
-            "Investigação Confirmatória/Depara"
-        ),
+        # De-para de Sample Name / Parâmetros (notebook 02) -- pasta unica, compartilhada por
+        # todos os projetos (deixou de ficar dentro da pasta de cada projeto)
+        "sharepoint_depara_folder": "General/06 - Análise de dados/Suporte Digital/Depara",
         "depara_filename": "Depara_1233_IC_BA.xlsx",
 
         # Pasta onde o Power Automate pousa o Excel bruto da VSOL (notebook 01_extracao_excel).
@@ -102,7 +100,8 @@ PROJETOS = {
         # API antes de rodar (ver df_final.select("campanha").distinct() no nb1).
         "campanhas_api_extra": ["Projeto 1233_BR_SE_AA"],
         "source_project_sql": 'AA Codemin - Investigacao Confirmatoria',
-        "sharepoint_depara_folder": ("General/06 - Análise de dados/Suporte Digital/Barro Alto/Investigação Confirmatória/Depara"),
+        # De-para unico, compartilhado por todos os projetos (ver nota equivalente na entrada de 1233_IC_BA)
+        "sharepoint_depara_folder": "General/06 - Análise de dados/Suporte Digital/Depara",
         "depara_filename": "Depara_1233_IC_BA.xlsx",
 
         # Pasta onde o Power Automate pousa o Excel bruto da VSOL (notebook 01_extracao_excel).
@@ -151,10 +150,7 @@ PROJETOS = {
         "source_project_sql": "AA Codemin - Background",
 
         # De-para unico, compartilhado por todos os projetos
-        "sharepoint_depara_folder": (
-            "General/06 - Análise de dados/Suporte Digital/Barro Alto/"
-            "Investigação Confirmatória/Depara"
-        ),
+        "sharepoint_depara_folder": "General/06 - Análise de dados/Suporte Digital/Depara",
         "depara_filename": "Depara_1233_IC_BA.xlsx",
 
         # Sem VSOL neste projeto
