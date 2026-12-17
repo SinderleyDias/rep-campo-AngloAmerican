@@ -505,6 +505,14 @@ Card) é feito direto no Power Automate.
   lida pelo `03_validacoes.ipynb` no lugar do `BRONZE/vsol/<output_filename>` só pra essa aba —
   o `02_limpeza.ipynb` continua lendo `vsol/` (canônico) normalmente. Pra Campo/API a aba não
   mudou: o Bronze já usa os nomes de campo originais da API, então já era "o arquivo de origem".
+- **Correção 2026-12-18**: a gravação Delta da cópia integral (ponto acima) quebrava em
+  produção com `DELTA_INVALID_CHARACTERS_IN_COLUMN_NAMES` — os cabeçalhos originais do Excel
+  da VSOL têm espaço (ex.: `"Codigo da Amostra"`), que o Delta não aceita em nome de coluna.
+  `01_extracao_excel.ipynb` passou a sanear esses nomes (mesma regra/caractere `§` já usada em
+  `03_validacoes.ipynb`) antes de gravar; `03_validacoes.ipynb` desfaz a troca
+  (`restaurar_nomes_colunas_originais`) só na hora de montar a aba "Dados Originais" do Excel
+  final, pra quem recebe continuar vendo o cabeçalho original (`"Codigo da Amostra"`, não
+  `"Codigo§da§Amostra"`). Sem efeito no lado Campo/API (colunas programáticas, sem espaço).
 - **Revisão 2026-12-17 (3)**: `df_sem_match`, `df_metodo` e `df_holding_time` passaram a ter só um
   subconjunto enxuto de colunas (antes tinham as ~34 colunas de `df_formatado_1`), já com nomes
   amigáveis pro time de campo — vale tanto pra gravação no Silver (`SILVER/erro_sampleName`,
