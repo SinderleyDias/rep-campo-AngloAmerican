@@ -282,7 +282,8 @@ Mantém o layout medallion já existente, só espelhando a origem dentro de cada
 /mnt/wst/<projeto>/
 ├── BRONZE/
 │   ├── api/apiCAMPO_<inicio>_<fim>_<timestamp>/      ← já existe (Campo)
-│   └── vsol/vsolSITE_<data_arquivo>_<timestamp>/     ← novo
+│   ├── vsol/vsolSITE_<data_arquivo>_<timestamp>/     ← novo (Bronze canônico, colunas renomeadas pro schema interno)
+│   └── vsol_bruto/vsolSITE_<data_arquivo>_<timestamp>/ ← novo (cópia integral do arquivo, sem filtro nem rename — usada na aba "Dados Originais")
 ├── SILVER/
 │   ├── api_limpo/                                     ← 02_limpeza (compartilhado)
 │   ├── api_validado/<output_filename>/                ← 03_validacoes (compartilhado)
@@ -443,6 +444,15 @@ Card) é feito direto no Power Automate.
 - **Revisão 2026-12-17**: nome do arquivo e das abas do Excel simplificados e padronizados entre
   Campo e VSOL pra ficar mais claro pro time de campo (era `export_df_<data>_<fonte>.xlsx` com
   abas como `api_validado`/`holding`; ver notebook `03_validacoes.ipynb`, célula de exportação).
+- **Revisão 2026-12-17 (2)**: aba "Dados Originais", pra VSOL, deixou de ser o Bronze canônico
+  (que já vem com colunas renomeadas pro schema interno e com de-para de matriz/parse de
+  resultado aplicados) e passou a ser uma cópia integral do arquivo que a VSOL mandou, sem
+  nenhum filtro ou transformação — mesmas colunas e valores do Excel original, pra quem recebe
+  poder conferir 1:1 contra o que foi enviado. Gravada pelo `01_extracao_excel.ipynb` em
+  `BRONZE/vsol_bruto/<output_filename>` (ver célula "Gravacao Bronze - Arquivo Original VSOL") e
+  lida pelo `03_validacoes.ipynb` no lugar do `BRONZE/vsol/<output_filename>` só pra essa aba —
+  o `02_limpeza.ipynb` continua lendo `vsol/` (canônico) normalmente. Pra Campo/API a aba não
+  mudou: o Bronze já usa os nomes de campo originais da API, então já era "o arquivo de origem".
 - **Revisão 2026-12-15**: além do nome do arquivo, a fonte agora também separa a **pasta de destino**
   no SharePoint — `04_envio_sharepoint.ipynb` envia pra `sharepoint_envio_folder_api` (`EDDs/Campo`)
   quando `fonte == "api"`, ou `sharepoint_envio_folder_vsol` (`EDDs/VSOL/EDDs Tratados`) quando
