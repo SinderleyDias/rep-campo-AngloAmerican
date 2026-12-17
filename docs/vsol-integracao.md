@@ -338,20 +338,29 @@ subpasta `processado/<data>/` depois que `01_extracao_excel` concluir com sucess
 `SILVER/resumo_amostra/<output_filename>/`, `SILVER/metodo/<output_filename>/`,
 `SILVER/holding/<output_filename>/`, acima — que continuam existindo do jeito que já eram,
 inalteradas), `03_validacoes.ipynb` passou a manter também, para cada uma dessas quatro, uma
-**tabela única e acumulada por fonte**, registrada no Hive metastore do workspace — pra servir de
+**tabela única e acumulada**, registrada no Hive metastore do workspace — pra servir de
 fonte estável pro Power BI, no mesmo padrão `Databricks.Catalogs` já usado por outros relatórios da
 empresa (`Catalog="hive_metastore"`, `Database=<projeto>`). Implementado na função reaproveitável
 `merge_tabela_catalogo` (célula logo após a gravação da Silver):
 
-| Base | Tabela (fonte `"api"`) | Tabela (fonte `"vsol"`) | Chave do MERGE |
-|---|---|---|---|
-| Resultados validados | `api_validado_campo` | `api_validado_vsol` | `sample_id` + `chemical_name` |
-| Resumo por amostra | `api_resumo_amostra_campo` | `api_resumo_amostra_vsol` | `Station` + `Matriz` + `Amostra` |
-| Método divergente | `api_metodo_campo` | `api_metodo_vsol` | `Codigo da Amostra` + `Parametro` |
-| Holding time vencido | `api_holding_campo` | `api_holding_vsol` | `Codigo da Amostra` + `Parametro` |
+| Base | Tabela | Chave do MERGE |
+|---|---|---|
+| Resultados validados | `api_validado` | `sample_id` + `chemical_name` + `Laboratorio` |
+| Resumo por amostra | `api_resumo_amostra` | `Station` + `Matriz` + `Amostra` + `Laboratorio` |
+| Método divergente | `api_metodo` | `Codigo da Amostra` + `Parametro` + `Laboratorio` |
+| Holding time vencido | `api_holding` | `Codigo da Amostra` + `Parametro` + `Laboratorio` |
 
 Todas em `hive_metastore.<projeto>.<nome_da_tabela>`, armazenadas fisicamente em
 `SILVER/<nome_da_tabela>` — um caminho **estável**, sem subpasta nova a cada execução.
+
+**Revisão 2026-12-17 (correção de rota)**: a primeira versão criava uma tabela por fonte
+(`api_validado_campo`/`api_validado_vsol` etc.). Reavaliado no mesmo dia — ficou ruim demais de
+usar no Power BI (o dobro de consultas, uma por fonte x tabela x projeto, sem jeito simples de
+comparar/filtrar as duas fontes lado a lado no mesmo visual). Trocado por **uma tabela só por
+tipo**, com uma coluna `Laboratorio` (valores `"Campo"`/`"VSOL"`) adicionada à linha antes do
+MERGE — no Power BI isso vira um segmentador de dados comum, em vez de duas consultas
+separadas. `Laboratorio` entra na chave do MERGE (ver tabela acima) só pra garantir que uma
+amostra da Campo nunca colida com uma da VSOL que tenha por coincidência o mesmo código.
 
 **Alimentação — MERGE (upsert), não overwrite nem append simples**: a cada execução, a nova linha
 é comparada com a tabela pela chave da linha da tabela acima. Se a combinação já existir, a linha é
@@ -363,16 +372,20 @@ vez de ficar duplicado ao lado dele no Power BI.
 **Limitação conhecida, aceita pelo Sinderley em 2026-12-17**: o MERGE nunca **remove** uma linha —
 se um problema for corrigido numa execução futura (ex.: um holding time que deixa de estar vencido
 porque a planilha de escopo foi atualizada) e a linha correspondente deixar de aparecer no
-resultado daquela execução, a linha antiga **permanece** nas tabelas `api_metodo_*`/
-`api_holding_*`/`api_resumo_amostra_*` até que a mesma chave (`Codigo da Amostra` + `Parametro`,
-ou `Station`+`Matriz`+`Amostra`) apareça de novo com dado atualizado. Não há hoje uma limpeza
-automática de linhas "resolvidas" — ficou como item em aberto, só a fazer se vier a incomodar no
-Power BI (ver seção 13).
+resultado daquela execução, a linha antiga **permanece** nas tabelas `api_metodo`/
+`api_holding`/`api_resumo_amostra` até que a mesma chave (`Codigo da Amostra` + `Parametro` +
+`Laboratorio`, ou `Station`+`Matriz`+`Amostra`+`Laboratorio`) apareça de novo com dado atualizado.
+Não há hoje uma limpeza automática de linhas "resolvidas" — ficou como item em aberto, só a fazer
+se vier a incomodar no Power BI (ver seção 13).
 
-**Por que tabelas separadas por fonte** (em vez de uma única combinando Campo + VSOL): decisão do
-Sinderley em 2026-12-17 — o relatório do Power BI precisa enxergar as duas fontes, mas cada uma na
-sua própria tabela, no mesmo princípio de "cada fonte no seu canto" já usado no resto do pipeline
-(`SILVER/api_limpo` x `api_limpo_vsol`, pastas de entrega separadas — seção 1/12).
+**Migração das tabelas antigas (`_campo`/`_vsol`)**: quem já tinha consultas apontando pras
+tabelas separadas (criadas entre a implementação inicial e essa correção de rota, ex.:
+`api_resumo_amostra_vsol` em `1233_ic_ba`) precisa trocar pra tabela combinada (`api_resumo_amostra`)
+e re-autenticar com Personal Access Token em vez de Service Principal (ver histórico de conversa —
+o Service Principal não tinha GRANT no Hive metastore; o PAT do usuário admin já enxergava tudo).
+As tabelas antigas (`_campo`/`_vsol`) não são apagadas automaticamente — ficam órfãs no Hive
+metastore até serem descartadas manualmente (`DROP TABLE`), depois que o dado relevante for
+migrado pra tabela nova (`INSERT`/`UNION` com a coluna `Laboratorio` adicionada manualmente).
 
 No Power BI, conector Databricks (`Get Data → Databricks`), o mesmo padrão M usado em outros
 relatórios:
@@ -381,8 +394,10 @@ relatórios:
 Databricks.Catalogs(<Server Hostname>, <HTTP Path>, [Catalog="hive_metastore", Database="<projeto>", EnableAutomaticProxyDiscovery=null])
 ```
 
-`Database` é a chave do projeto em `config/projetos.py` (ex.: `1233_IC_BA`), navegando até a
-tabela desejada (`api_validado_campo`, `api_resumo_amostra_vsol` etc.).
+`Database` é a chave do projeto em `config/projetos.py`, em minúsculo (o Hive metastore sempre
+minúsculiza nome de schema/tabela — ex.: `1233_IC_BA` vira `1233_ic_ba`), navegando até a tabela
+desejada (`api_validado`, `api_resumo_amostra` etc.) e filtrando por `Laboratorio` dentro do
+próprio Power BI.
 
 ## 9. Notebooks — novo vs reaproveitado
 
