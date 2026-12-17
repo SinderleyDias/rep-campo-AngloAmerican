@@ -564,6 +564,23 @@ Card) é feito direto no Power Automate.
   Resultado (`value`), Unidade (`unit`), mais `data_source` (mesmo padrão da (4), removida antes
   do Excel final). Vale tanto pra gravação Silver (`SILVER/parametro_extra`) quanto pra aba
   "Parametro Fora Escopo" do Excel.
+- **Correção 2026-12-18 (3)**: a tabela catalogada `validado` (seção 8.1) quebrava com
+  `DELTA_MERGE_UNRESOLVED_EXPRESSION` ao rodar a Campo depois de já ter rodado a VSOL (ou
+  vice-versa). Causa: `df_formatado_1` só ganhava a coluna `data_source` quando `fonte == "vsol"`
+  (ver código antes desta correção) — quando a VSOL rodava primeiro, a tabela `validado` era
+  criada já com essa coluna no schema; quando a Campo rodava depois (sem a coluna), o
+  `whenMatchedUpdateAll()` do MERGE não conseguia resolver de onde tirar o valor de
+  `data_source` pra atualizar a linha. Corrigido: o nome do Excel que vai ser exportado
+  (`nome_excel_exportado`, ex. `Dados_Tratados_20261218.xlsx` pra Campo, ou
+  `Dados_Tratados_<arquivo_bruto>.xlsx` pra VSOL) passou a ser calculado logo na célula do
+  `df_formatado_1` — antes só existia na célula de exportação, mais abaixo — e usado como
+  `data_source` nas **duas** fontes, sem condicional. A célula de exportação (`cell-30`) passou
+  a reaproveitar esse mesmo valor (`filename = nome_excel_exportado`) em vez de recalculá-lo,
+  garantindo que o `data_source` gravado seja sempre exatamente o nome do arquivo que de fato
+  sai pro SharePoint. Efeito colateral aceito: a checagem de `arquivo_bruto` ausente pra VSOL
+  (`RuntimeError`) passou a acontecer mais cedo no notebook (na célula do `df_formatado_1`, não
+  mais só na exportação) — falha mais rápido, sem processar validações à toa quando o nome do
+  arquivo não pode ser resolvido.
 - **Revisão 2026-12-15**: além do nome do arquivo, a fonte agora também separa a **pasta de destino**
   no SharePoint — `04_envio_sharepoint.ipynb` envia pra `sharepoint_envio_folder_api` (`EDDs/Campo`)
   quando `fonte == "api"`, ou `sharepoint_envio_folder_vsol` (`EDDs/VSOL/EDDs Tratados`) quando
