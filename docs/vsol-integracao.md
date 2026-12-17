@@ -557,6 +557,13 @@ Card) é feito direto no Power Automate.
   Originais"). Calculada ali mesmo (`_data_source_atual`), sem alterar `df_formatado_1`, pra não
   afetar nenhuma outra aba/tabela que já não tinha essa coluna. No Excel final ela não aparece
   (`.drop("data_source")` ao montar o dicionário `sheets`) — é só pra rastreabilidade no Delta.
+- **Correção 2026-12-18 (2)**: `df_parametro_fora_escopo` tinha ficado de fora da limpeza acima
+  (revisão 2026-12-17 (3)) — a aba "Parametro Fora Escopo" ainda exibia as ~34 colunas de
+  `df_formatado_1`. Aplicado o mesmo tratamento: `df_parametro_fora_escopo` agora traz só
+  Parametro (`chemical_name`), Nome da Amostra (`sample_name`), Codigo da Amostra (`sample_id`),
+  Resultado (`value`), Unidade (`unit`), mais `data_source` (mesmo padrão da (4), removida antes
+  do Excel final). Vale tanto pra gravação Silver (`SILVER/parametro_extra`) quanto pra aba
+  "Parametro Fora Escopo" do Excel.
 - **Revisão 2026-12-15**: além do nome do arquivo, a fonte agora também separa a **pasta de destino**
   no SharePoint — `04_envio_sharepoint.ipynb` envia pra `sharepoint_envio_folder_api` (`EDDs/Campo`)
   quando `fonte == "api"`, ou `sharepoint_envio_folder_vsol` (`EDDs/VSOL/EDDs Tratados`) quando
