@@ -332,6 +332,43 @@ A garantia de "não perder o dado bruto original" não depende de manter uma có
 subpasta `processado/<data>/` depois que `01_extracao_excel` concluir com sucesso (nunca apagar) — isso
 é o que permite reprocessar do zero se a lógica de resolução de campanha precisar de ajuste depois.
 
+### 8.1 Tabela catalogada para o Power BI (Hive metastore)
+
+**Nova em 2026-12-17**: além da pasta por execução (`SILVER/api_validado/<output_filename>/`,
+acima), `03_validacoes.ipynb` passou a manter também uma tabela única e acumulada por fonte,
+registrada no Hive metastore do workspace — pra servir de fonte estável pro Power BI, no mesmo
+padrão `Databricks.Catalogs` já usado por outros relatórios da empresa (`Catalog="hive_metastore"`,
+`Database=<projeto>`):
+
+- `hive_metastore.<projeto>.api_validado_campo` (fonte `"api"`)
+- `hive_metastore.<projeto>.api_validado_vsol` (fonte `"vsol"`)
+
+Armazenada fisicamente em `SILVER/api_validado_campo` / `SILVER/api_validado_vsol` — um caminho
+**estável**, sem subpasta nova a cada execução (diferente da gravação de `SILVER/api_validado/`
+descrita acima, que continua existindo do jeito que já era, inalterada).
+
+**Alimentação — MERGE (upsert), não overwrite nem append simples**: a cada execução, a nova linha
+é comparada com a tabela pela chave `sample_id + chemical_name` (amostra + parâmetro). Se a
+combinação já existir, a linha é **substituída** pelo dado novo; se não existir, é **inserida**.
+Isso faz a tabela acumular o histórico de todas as execuções já tratadas, sem duplicar quando a Job
+é rerodada pra corrigir algo (Station sem mapeamento, parâmetro fora do depara etc.) — o dado
+corrigido substitui o antigo em vez de ficar duplicado ao lado dele no Power BI.
+
+**Por que tabelas separadas por fonte** (em vez de uma única combinando Campo + VSOL): decisão do
+Sinderley em 2026-12-17 — o relatório do Power BI precisa enxergar as duas fontes, mas cada uma na
+sua própria tabela, no mesmo princípio de "cada fonte no seu canto" já usado no resto do pipeline
+(`SILVER/api_limpo` x `api_limpo_vsol`, pastas de entrega separadas — seção 1/12).
+
+No Power BI, conector Databricks (`Get Data → Databricks`), o mesmo padrão M usado em outros
+relatórios:
+
+```text
+Databricks.Catalogs(<Server Hostname>, <HTTP Path>, [Catalog="hive_metastore", Database="<projeto>", EnableAutomaticProxyDiscovery=null])
+```
+
+`Database` é a chave do projeto em `config/projetos.py` (ex.: `1233_IC_BA`), navegando até a
+tabela `api_validado_campo` ou `api_validado_vsol`.
+
 ## 9. Notebooks — novo vs reaproveitado
 
 | Notebook | Situação |
@@ -467,6 +504,12 @@ Card) é feito direto no Power Automate.
   - "Holding Time Vencido": Parametro (`chemical_name`), Nome da Amostra (`sample_name`), Codigo
     da Amostra (`sample_id`), Holding Time Realizado (`holding_time_executado`), Holding Time
     Planejado (`hodlgin_time_planejado`).
+- **Revisão 2026-12-17 (4)**: coluna `data_source` adicionada só nessas 3 gravações Delta
+  (`SILVER/erro_sampleName`, `SILVER/metodo`, `SILVER/holding`) — `"API_CAMPO"` pra Campo, ou o
+  nome do Excel bruto da VSOL (mesmo valor usado no nome do arquivo exportado e na aba "Dados
+  Originais"). Calculada ali mesmo (`_data_source_atual`), sem alterar `df_formatado_1`, pra não
+  afetar nenhuma outra aba/tabela que já não tinha essa coluna. No Excel final ela não aparece
+  (`.drop("data_source")` ao montar o dicionário `sheets`) — é só pra rastreabilidade no Delta.
 - **Revisão 2026-12-15**: além do nome do arquivo, a fonte agora também separa a **pasta de destino**
   no SharePoint — `04_envio_sharepoint.ipynb` envia pra `sharepoint_envio_folder_api` (`EDDs/Campo`)
   quando `fonte == "api"`, ou `sharepoint_envio_folder_vsol` (`EDDs/VSOL/EDDs Tratados`) quando
