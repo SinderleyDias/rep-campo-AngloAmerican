@@ -332,27 +332,42 @@ A garantia de "não perder o dado bruto original" não depende de manter uma có
 subpasta `processado/<data>/` depois que `01_extracao_excel` concluir com sucesso (nunca apagar) — isso
 é o que permite reprocessar do zero se a lógica de resolução de campanha precisar de ajuste depois.
 
-### 8.1 Tabela catalogada para o Power BI (Hive metastore)
+### 8.1 Tabelas catalogadas para o Power BI (Hive metastore)
 
 **Nova em 2026-12-17**: além da pasta por execução (`SILVER/api_validado/<output_filename>/`,
-acima), `03_validacoes.ipynb` passou a manter também uma tabela única e acumulada por fonte,
-registrada no Hive metastore do workspace — pra servir de fonte estável pro Power BI, no mesmo
-padrão `Databricks.Catalogs` já usado por outros relatórios da empresa (`Catalog="hive_metastore"`,
-`Database=<projeto>`):
+`SILVER/resumo_amostra/<output_filename>/`, `SILVER/metodo/<output_filename>/`,
+`SILVER/holding/<output_filename>/`, acima — que continuam existindo do jeito que já eram,
+inalteradas), `03_validacoes.ipynb` passou a manter também, para cada uma dessas quatro, uma
+**tabela única e acumulada por fonte**, registrada no Hive metastore do workspace — pra servir de
+fonte estável pro Power BI, no mesmo padrão `Databricks.Catalogs` já usado por outros relatórios da
+empresa (`Catalog="hive_metastore"`, `Database=<projeto>`). Implementado na função reaproveitável
+`merge_tabela_catalogo` (célula logo após a gravação da Silver):
 
-- `hive_metastore.<projeto>.api_validado_campo` (fonte `"api"`)
-- `hive_metastore.<projeto>.api_validado_vsol` (fonte `"vsol"`)
+| Base | Tabela (fonte `"api"`) | Tabela (fonte `"vsol"`) | Chave do MERGE |
+|---|---|---|---|
+| Resultados validados | `api_validado_campo` | `api_validado_vsol` | `sample_id` + `chemical_name` |
+| Resumo por amostra | `api_resumo_amostra_campo` | `api_resumo_amostra_vsol` | `Station` + `Matriz` + `Amostra` |
+| Método divergente | `api_metodo_campo` | `api_metodo_vsol` | `Codigo da Amostra` + `Parametro` |
+| Holding time vencido | `api_holding_campo` | `api_holding_vsol` | `Codigo da Amostra` + `Parametro` |
 
-Armazenada fisicamente em `SILVER/api_validado_campo` / `SILVER/api_validado_vsol` — um caminho
-**estável**, sem subpasta nova a cada execução (diferente da gravação de `SILVER/api_validado/`
-descrita acima, que continua existindo do jeito que já era, inalterada).
+Todas em `hive_metastore.<projeto>.<nome_da_tabela>`, armazenadas fisicamente em
+`SILVER/<nome_da_tabela>` — um caminho **estável**, sem subpasta nova a cada execução.
 
 **Alimentação — MERGE (upsert), não overwrite nem append simples**: a cada execução, a nova linha
-é comparada com a tabela pela chave `sample_id + chemical_name` (amostra + parâmetro). Se a
-combinação já existir, a linha é **substituída** pelo dado novo; se não existir, é **inserida**.
-Isso faz a tabela acumular o histórico de todas as execuções já tratadas, sem duplicar quando a Job
-é rerodada pra corrigir algo (Station sem mapeamento, parâmetro fora do depara etc.) — o dado
-corrigido substitui o antigo em vez de ficar duplicado ao lado dele no Power BI.
+é comparada com a tabela pela chave da linha da tabela acima. Se a combinação já existir, a linha é
+**substituída** pelo dado novo; se não existir, é **inserida**. Isso faz a tabela acumular o
+histórico de todas as execuções já tratadas, sem duplicar quando a Job é rerodada pra corrigir algo
+(Station sem mapeamento, parâmetro fora do depara etc.) — o dado corrigido substitui o antigo em
+vez de ficar duplicado ao lado dele no Power BI.
+
+**Limitação conhecida, aceita pelo Sinderley em 2026-12-17**: o MERGE nunca **remove** uma linha —
+se um problema for corrigido numa execução futura (ex.: um holding time que deixa de estar vencido
+porque a planilha de escopo foi atualizada) e a linha correspondente deixar de aparecer no
+resultado daquela execução, a linha antiga **permanece** nas tabelas `api_metodo_*`/
+`api_holding_*`/`api_resumo_amostra_*` até que a mesma chave (`Codigo da Amostra` + `Parametro`,
+ou `Station`+`Matriz`+`Amostra`) apareça de novo com dado atualizado. Não há hoje uma limpeza
+automática de linhas "resolvidas" — ficou como item em aberto, só a fazer se vier a incomodar no
+Power BI (ver seção 13).
 
 **Por que tabelas separadas por fonte** (em vez de uma única combinando Campo + VSOL): decisão do
 Sinderley em 2026-12-17 — o relatório do Power BI precisa enxergar as duas fontes, mas cada uma na
@@ -367,7 +382,7 @@ Databricks.Catalogs(<Server Hostname>, <HTTP Path>, [Catalog="hive_metastore", D
 ```
 
 `Database` é a chave do projeto em `config/projetos.py` (ex.: `1233_IC_BA`), navegando até a
-tabela `api_validado_campo` ou `api_validado_vsol`.
+tabela desejada (`api_validado_campo`, `api_resumo_amostra_vsol` etc.).
 
 ## 9. Notebooks — novo vs reaproveitado
 
