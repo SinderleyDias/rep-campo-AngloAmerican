@@ -345,13 +345,19 @@ empresa (`Catalog="hive_metastore"`, `Database=<projeto>`). Implementado na fun�
 
 | Base | Tabela | Chave do MERGE |
 |---|---|---|
-| Resultados validados | `api_validado` | `sample_id` + `chemical_name` + `Laboratorio` |
-| Resumo por amostra | `api_resumo_amostra` | `Station` + `Matriz` + `Amostra` + `Laboratorio` |
-| Método divergente | `api_metodo` | `Codigo da Amostra` + `Parametro` + `Laboratorio` |
-| Holding time vencido | `api_holding` | `Codigo da Amostra` + `Parametro` + `Laboratorio` |
+| Resultados validados | `validado` | `sample_id` + `chemical_name` + `Laboratorio` |
+| Resumo por amostra | `resumo_amostra` | `Station` + `Matriz` + `Amostra` + `Laboratorio` |
+| Método divergente | `metodo` | `Codigo da Amostra` + `Parametro` + `Laboratorio` |
+| Holding time vencido | `holding` | `Codigo da Amostra` + `Parametro` + `Laboratorio` |
 
 Todas em `hive_metastore.<projeto>.<nome_da_tabela>`, armazenadas fisicamente em
-`SILVER/<nome_da_tabela>` — um caminho **estável**, sem subpasta nova a cada execução.
+`SILVER/power_bi/<nome_da_tabela>` — um caminho **estável**, sem subpasta nova a cada execução.
+**Sem prefixo `api_`** (revisão 2026-12-17: removido a pedido do Sinderley — o dado vem tanto da
+API da Campo quanto da VSOL, então esse prefixo não fazia sentido) e **fora de `SILVER/<nome>`
+direto**, porque `resumo_amostra`, `metodo` e `holding` já são nomes usados pelas pastas por
+execução (`SILVER/resumo_amostra/<output_filename>`, `SILVER/metodo/<output_filename>`,
+`SILVER/holding/<output_filename>`, seção 8 acima) — usar o mesmo nome colidiria fisicamente com
+elas. A subpasta `power_bi/` resolve isso sem precisar prefixar o nome da tabela.
 
 **Revisão 2026-12-17 (correção de rota)**: a primeira versão criava uma tabela por fonte
 (`api_validado_campo`/`api_validado_vsol` etc.). Reavaliado no mesmo dia — ficou ruim demais de
@@ -372,20 +378,23 @@ vez de ficar duplicado ao lado dele no Power BI.
 **Limitação conhecida, aceita pelo Sinderley em 2026-12-17**: o MERGE nunca **remove** uma linha —
 se um problema for corrigido numa execução futura (ex.: um holding time que deixa de estar vencido
 porque a planilha de escopo foi atualizada) e a linha correspondente deixar de aparecer no
-resultado daquela execução, a linha antiga **permanece** nas tabelas `api_metodo`/
-`api_holding`/`api_resumo_amostra` até que a mesma chave (`Codigo da Amostra` + `Parametro` +
+resultado daquela execução, a linha antiga **permanece** nas tabelas `metodo`/
+`holding`/`resumo_amostra` até que a mesma chave (`Codigo da Amostra` + `Parametro` +
 `Laboratorio`, ou `Station`+`Matriz`+`Amostra`+`Laboratorio`) apareça de novo com dado atualizado.
 Não há hoje uma limpeza automática de linhas "resolvidas" — ficou como item em aberto, só a fazer
 se vier a incomodar no Power BI (ver seção 13).
 
-**Migração das tabelas antigas (`_campo`/`_vsol`)**: quem já tinha consultas apontando pras
-tabelas separadas (criadas entre a implementação inicial e essa correção de rota, ex.:
-`api_resumo_amostra_vsol` em `1233_ic_ba`) precisa trocar pra tabela combinada (`api_resumo_amostra`)
-e re-autenticar com Personal Access Token em vez de Service Principal (ver histórico de conversa —
-o Service Principal não tinha GRANT no Hive metastore; o PAT do usuário admin já enxergava tudo).
-As tabelas antigas (`_campo`/`_vsol`) não são apagadas automaticamente — ficam órfãs no Hive
-metastore até serem descartadas manualmente (`DROP TABLE`), depois que o dado relevante for
-migrado pra tabela nova (`INSERT`/`UNION` com a coluna `Laboratorio` adicionada manualmente).
+**Migração das tabelas antigas (`api_*_campo`/`api_*_vsol`, e depois `api_validado`/
+`api_resumo_amostra`)**: cada revisão deixou um rastro de tabelas órfãs no Hive metastore —
+primeiro as separadas por fonte (`api_validado_campo`/`api_validado_vsol` etc.), depois as
+combinadas mas ainda com prefixo `api_` (`api_validado`, `api_resumo_amostra`), até chegar nos
+nomes finais sem prefixo (`validado`, `resumo_amostra`, `metodo`, `holding`). Nenhuma é apagada
+automaticamente — ficam paradas no Hive metastore até serem descartadas manualmente
+(`DROP TABLE hive_metastore.PROJETO.NOME_ANTIGO` — substituindo `PROJETO` e `NOME_ANTIGO`),
+depois que o dado relevante (se
+precisar do histórico) for migrado pra tabela nova (`INSERT`/`UNION` com a coluna `Laboratorio`
+adicionada manualmente). Quem já tinha consultas no Power BI apontando pros nomes antigos precisa
+trocar o `Item=` pro nome novo (sem prefixo).
 
 No Power BI, conector Databricks (`Get Data → Databricks`), o mesmo padrão M usado em outros
 relatórios:
