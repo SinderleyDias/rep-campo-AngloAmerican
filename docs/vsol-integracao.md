@@ -70,7 +70,7 @@ ali, sem disparar nenhum Job, e um aviso é enviado ao Teams pra revisão manual
 | `codigoHga`/`alternate_name` pra VSOL | Mesmo mecanismo de hoje: parsing do identificador da amostra + join com `station`/`SYS_Sample` do SQL Server pelo nome da amostra. |
 | De-para de parâmetro | Mesma planilha de sempre — só ganha linhas novas com os nomes de parâmetro da VSOL. |
 | Execução das duas fontes | **Desacoplada** — cada fonte dispara e roda no seu próprio ritmo (freschor do banco é prioridade; não há necessidade de correção por overlap de amostra). |
-| Rastreabilidade da fonte (Campo vs VSOL) | Campo `laboratorio` (já existe no schema hoje) + sufixo no nome do arquivo de saída (`export_df_<data>_VSOL.xlsx`). |
+| Rastreabilidade da fonte (Campo vs VSOL) | Campo `laboratorio` (já existe no schema hoje) + nome do arquivo de saída (`Dados_Tratados_<data>.xlsx` ou `Dados_Tratados_<arquivo_bruto>.xlsx`). |
 
 ## 3. Fontes de dados VSOL
 
@@ -287,7 +287,7 @@ Mantém o layout medallion já existente, só espelhando a origem dentro de cada
 │   ├── api_limpo/                                     ← 02_limpeza (compartilhado)
 │   ├── api_validado/<output_filename>/                ← 03_validacoes (compartilhado)
 │   ├── resumo_por_estacao/ , resumo_amostra/ , parametro_extra/ , metodo/ , holding/ , ...
-│   └── export_continuo/export_df_<data>[_VSOL].xlsx   ← 04_envio_sharepoint (compartilhado)
+│   └── export_continuo/Dados_Tratados_<data>.xlsx (ou Dados_Tratados_<arquivo_bruto>.xlsx) ← 04_envio_sharepoint (compartilhado)
 ├── GOLD/
 └── execution_log/
 ```
@@ -339,7 +339,7 @@ subpasta `processado/<data>/` depois que `01_extracao_excel` concluir com sucess
 | `01_extracao_excel.ipynb` | **Em desenvolvimento** (`notebooks/01_extracao_excel.ipynb`). Recebe `projeto`/`arquivo` como widget hoje; ganhando um terceiro widget `formato` (`"auto"`/`"site"`/`"email"`, default `"auto"` — detecta pelo nome das abas do arquivo baixado) pra decidir entre os dois branches de leitura. Branch SITE inalterado (aba única, filtra via `Proposta Comercial`, filtra pendentes `Situação == Recebida`, parseia qualificador). Branch E-MAIL novo: lê `SYS_Sample` + `SYS_SampleAnalysis`, faz o join, checa duplicidade amostra/parâmetro (seção 3.2), mapeia pro schema canônico (seção 4). Os dois branches convergem pro mesmo `df_bronze` antes da gravação — só a leitura/mapeamento muda. Não testado em Databricks real ainda (só validado localmente com pandas puro contra os 10 arquivos reais). |
 | `02_limpeza.ipynb` | **Editado, não duplicado** — ganhou o widget `fonte` (`"api"`/`"vsol"`) que só escolhe 2 caminhos de pasta (Bronze lida, Silver gravada) e uma pequena melhoria (matriz case-insensitive) que serve pras duas fontes. Toda a lógica de join/de-para/conversão continua uma só, compartilhada. Diff pequeno (~15 linhas) — não testado com dado VSOL real ainda. |
 | `03_validacoes.ipynb` | **Editado, não duplicado** — mesmo widget `fonte`, só nas 2 linhas que definiam o caminho de leitura do Silver/Bronze. Resto do notebook (validação de método/holding time/escopo) inalterado. Não testado com dado VSOL real ainda. |
-| `04_envio_sharepoint.ipynb` | **Editado (2026-12-15)** — continua só varrendo `SILVER/export_continuo` por `export_df_*.xlsx`, mas o envio ao SharePoint agora escolhe a pasta pelo widget `fonte`: `sharepoint_envio_folder_api` (`EDDs/Campo`) ou `sharepoint_envio_folder_vsol` (`EDDs/VSOL/EDDs Tratados`), em vez da antiga `sharepoint_envio_folder` única. Ver seção 1/12. |
+| `04_envio_sharepoint.ipynb` | **Editado (2026-12-15)** — continua só varrendo `SILVER/export_continuo` pelo padrão do nome do arquivo (`Dados_Tratados_\d{8}\.xlsx` pra API, nome exato `Dados_Tratados_<arquivo_bruto>.xlsx` pra VSOL), mas o envio ao SharePoint agora escolhe a pasta pelo widget `fonte`: `sharepoint_envio_folder_api` (`EDDs/Campo`) ou `sharepoint_envio_folder_vsol` (`EDDs/VSOL/EDDs Tratados`), em vez da antiga `sharepoint_envio_folder` única. Ver seção 1/12. |
 
 ## 10. Orquestração / Jobs no Databricks
 
@@ -432,9 +432,17 @@ Card) é feito direto no Power Automate.
 
 - Coluna `laboratorio` (já existe no schema canônico) carrega `"Campo"` ou `"VSOL"` por linha — não
   precisa de coluna nova, só garantir que não é descartada no tratamento.
-- Nome do arquivo final exportado ganha sufixo de fonte: `export_df_<data>_VSOL.xlsx` (e, por simetria,
-  poderia se tornar `export_df_<data>_CAMPO.xlsx` do lado da API, opcional). Compatível com o filtro
-  do `04_envio_sharepoint.ipynb`, que só exige `startswith("export_df_")` e `endswith(".xlsx")`.
+- Nome do arquivo final exportado usa o prefixo comum `Dados_Tratados_` pras duas fontes:
+  `Dados_Tratados_<AAAAMMDD>.xlsx` (API) ou `Dados_Tratados_<arquivo_bruto>.xlsx` (VSOL — sempre
+  vem de um Excel bruto, então não há nome genérico de fallback; sem `arquivo_bruto` nos
+  `taskValues`, o notebook falha em vez de gerar um nome sem sentido). Campo e VSOL gravam no
+  mesmo `folder_silver_export`, então o `04_envio_sharepoint.ipynb` precisa diferenciar: pra API
+  exige o padrão completo `Dados_Tratados_\d{8}\.xlsx` (regex), e pra VSOL busca pelo nome exato
+  `Dados_Tratados_<arquivo_bruto>.xlsx` — um prefixo comum sozinho não bastaria pra não misturar
+  as duas fontes na mesma pasta.
+- **Revisão 2026-12-17**: nome do arquivo e das abas do Excel simplificados e padronizados entre
+  Campo e VSOL pra ficar mais claro pro time de campo (era `export_df_<data>_<fonte>.xlsx` com
+  abas como `api_validado`/`holding`; ver notebook `03_validacoes.ipynb`, célula de exportação).
 - **Revisão 2026-12-15**: além do nome do arquivo, a fonte agora também separa a **pasta de destino**
   no SharePoint — `04_envio_sharepoint.ipynb` envia pra `sharepoint_envio_folder_api` (`EDDs/Campo`)
   quando `fonte == "api"`, ou `sharepoint_envio_folder_vsol` (`EDDs/VSOL/EDDs Tratados`) quando
