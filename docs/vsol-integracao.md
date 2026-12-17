@@ -453,14 +453,13 @@ Card) é feito direto no Power Automate.
   lida pelo `03_validacoes.ipynb` no lugar do `BRONZE/vsol/<output_filename>` só pra essa aba —
   o `02_limpeza.ipynb` continua lendo `vsol/` (canônico) normalmente. Pra Campo/API a aba não
   mudou: o Bronze já usa os nomes de campo originais da API, então já era "o arquivo de origem".
-- **Revisão 2026-12-17 (3)**: abas "Amostras Nao Cadastradas", "Metodo" e "Holding Time Vencido"
-  passaram a exportar só um subconjunto enxuto de colunas (antes vinham com as ~34 colunas de
-  `df_formatado_1`), já com nomes amigáveis pro time de campo. "Amostras Nao Cadastradas" não traz
-  `Station`, porque essa coluna só é preenchida quando a amostra existe no banco — exatamente o
-  caso que essa aba não cobre. As versões completas continuam gravadas no Silver (`df_sem_match`,
-  `df_metodo`, `df_holding_time`) sem alteração; só o Excel final usa as versões enxutas
-  (`df_sem_match_excel`, `df_metodo_excel`, `df_holding_time_excel`, ver `03_validacoes.ipynb`,
-  célula de exportação):
+- **Revisão 2026-12-17 (3)**: `df_sem_match`, `df_metodo` e `df_holding_time` passaram a ter só um
+  subconjunto enxuto de colunas (antes tinham as ~34 colunas de `df_formatado_1`), já com nomes
+  amigáveis pro time de campo — vale tanto pra gravação no Silver (`SILVER/erro_sampleName`,
+  `SILVER/metodo`, `SILVER/holding`) quanto pro Excel final ("Amostras Nao Cadastradas", "Metodo",
+  "Holding Time Vencido"), já que é o mesmo dataframe (ver `03_validacoes.ipynb`, logo após cada
+  filtro). "Amostras Nao Cadastradas" não traz `Station`, porque essa coluna só é preenchida quando
+  a amostra existe no banco — exatamente o caso que essa aba não cobre. Colunas finais:
   - "Amostras Nao Cadastradas": Data da Amostra (`sample_date`), Codigo da Amostra (`sample_id`),
     Nome da Amostra (`sample_name`).
   - "Metodo": Parametro (`chemical_name`), Nome da Amostra (`sample_name`), Codigo da Amostra
