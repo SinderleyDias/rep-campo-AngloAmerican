@@ -453,6 +453,21 @@ Card) é feito direto no Power Automate.
   lida pelo `03_validacoes.ipynb` no lugar do `BRONZE/vsol/<output_filename>` só pra essa aba —
   o `02_limpeza.ipynb` continua lendo `vsol/` (canônico) normalmente. Pra Campo/API a aba não
   mudou: o Bronze já usa os nomes de campo originais da API, então já era "o arquivo de origem".
+- **Revisão 2026-12-17 (3)**: abas "Amostras Nao Cadastradas", "Metodo" e "Holding Time Vencido"
+  passaram a exportar só um subconjunto enxuto de colunas (antes vinham com as ~34 colunas de
+  `df_formatado_1`), já com nomes amigáveis pro time de campo. "Amostras Nao Cadastradas" não traz
+  `Station`, porque essa coluna só é preenchida quando a amostra existe no banco — exatamente o
+  caso que essa aba não cobre. As versões completas continuam gravadas no Silver (`df_sem_match`,
+  `df_metodo`, `df_holding_time`) sem alteração; só o Excel final usa as versões enxutas
+  (`df_sem_match_excel`, `df_metodo_excel`, `df_holding_time_excel`, ver `03_validacoes.ipynb`,
+  célula de exportação):
+  - "Amostras Nao Cadastradas": Data da Amostra (`sample_date`), Codigo da Amostra (`sample_id`),
+    Nome da Amostra (`sample_name`).
+  - "Metodo": Parametro (`chemical_name`), Nome da Amostra (`sample_name`), Codigo da Amostra
+    (`sample_id`), Metodo Realizado (`analysis_method`), Metodo Planejado (`metodo_planejado`).
+  - "Holding Time Vencido": Parametro (`chemical_name`), Nome da Amostra (`sample_name`), Codigo
+    da Amostra (`sample_id`), Holding Time Realizado (`holding_time_executado`), Holding Time
+    Planejado (`hodlgin_time_planejado`).
 - **Revisão 2026-12-15**: além do nome do arquivo, a fonte agora também separa a **pasta de destino**
   no SharePoint — `04_envio_sharepoint.ipynb` envia pra `sharepoint_envio_folder_api` (`EDDs/Campo`)
   quando `fonte == "api"`, ou `sharepoint_envio_folder_vsol` (`EDDs/VSOL/EDDs Tratados`) quando
