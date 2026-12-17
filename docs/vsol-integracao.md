@@ -368,6 +368,20 @@ MERGE — no Power BI isso vira um segmentador de dados comum, em vez de duas co
 separadas. `Laboratorio` entra na chave do MERGE (ver tabela acima) só pra garantir que uma
 amostra da Campo nunca colida com uma da VSOL que tenha por coincidência o mesmo código.
 
+**Correção 2026-12-18**: a tabela `validado` quebrava com `DELTA_MERGE_UNRESOLVED_EXPRESSION`
+ao rodar a Campo depois de já ter rodado a VSOL (ou vice-versa) — `data_source` só existia em
+`df_formatado_1` quando `fonte == "vsol"`, então o `whenMatchedUpdateAll()` não conseguia
+resolver essa coluna quando faltava de um lado. Corrigido calculando o nome do Excel a ser
+exportado (`nome_excel_exportado`) mais cedo no notebook e usando ele como `data_source` nas
+duas fontes, sempre (ver seção 12). A pedido do Sinderley, `resumo_amostra` também passou a
+levar `data_source` — mas só na cópia que vai pro Hive metastore (`df_resumo_amostra_catalogo`,
+criada com `.withColumn` logo antes do MERGE); a aba "Resumo Amostra" do Excel final continua
+usando `df_resumo_amostra` original, sem essa coluna. Como a tabela `resumo_amostra` já existia
+sem `data_source`, o MERGE passou a rodar com
+`spark.conf.set("spark.databricks.delta.schema.autoMerge.enabled", "true")` antes do
+`.execute()`, pra deixar a coluna nova ser adicionada automaticamente ao schema da tabela (linhas
+antigas ficam com `NULL` nela) em vez de quebrar.
+
 **Alimentação — MERGE (upsert), não overwrite nem append simples**: a cada execução, a nova linha
 é comparada com a tabela pela chave da linha da tabela acima. Se a combinação já existir, a linha é
 **substituída** pelo dado novo; se não existir, é **inserida**. Isso faz a tabela acumular o
