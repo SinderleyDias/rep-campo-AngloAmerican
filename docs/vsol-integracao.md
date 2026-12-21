@@ -340,65 +340,85 @@ subpasta `processado/<data>/` depois que `01_extracao_excel` concluir com sucess
 inalteradas), `03_validacoes.ipynb` passou a manter também, para cada uma dessas quatro, uma
 **tabela única e acumulada**, registrada no Hive metastore do workspace — pra servir de
 fonte estável pro Power BI, no mesmo padrão `Databricks.Catalogs` já usado por outros relatórios da
-empresa (`Catalog="hive_metastore"`, `Database=<projeto>`). Implementado na função reaproveitável
-`merge_tabela_catalogo` (célula logo após a gravação da Silver):
+empresa (`Catalog="hive_metastore"`, `Database=<projeto>`). Implementado originalmente na função
+`merge_tabela_catalogo` (célula logo após a gravação da Silver) — **substituída em 2026-12-21 (3)**
+por `substituir_tabela_catalogo_por_arquivo` em todas as tabelas, ver mais abaixo:
 
-| Base | Tabela | Chave do MERGE |
+| Base | Tabela | Situação em 2026-12-21 |
 |---|---|---|
-| Resultados validados | `validado` | `sample_id` + `chemical_name` + `Laboratorio` |
-| Resumo por amostra | `resumo_amostra` | `Station` + `Matriz` + `Amostra` + `Laboratorio` |
-| Método divergente | `metodo` | `Codigo da Amostra` + `Parametro` + `Laboratorio` |
-| Holding time vencido | `holding` | `Codigo da Amostra` + `Parametro` + `Laboratorio` |
+| Resultados validados | `validado` | Mantida, agora com auto-cura |
+| Resumo por amostra | `resumo_amostra` | **Removida do Hive em 2026-12-21** — ver nota abaixo |
+| Método divergente | `metodo` | Mantida, agora com auto-cura |
+| Holding time vencido | `holding` | Mantida, agora com auto-cura |
 
 **Nova em 2026-12-21**: `05_qaqc.ipynb` passou a manter, no mesmo padrão, uma tabela por checagem
 de QAQC (Surrogate, Total vs. Dissolvido, DBO vs. DQO, Cromo — as checagens de Branco e
 RPD/Réplica foram removidas, por não fazerem sentido fora de uma consulta manual ao banco de
 amostras):
 
-| Checagem | Tabela | Chave do MERGE |
-|---|---|---|
-| Surrogate fora da faixa 80–120% | `qaqc_surrogate` | `Codigo da Amostra` + `Parametro` + `Laboratorio` |
-| Dissolvido maior que Total | `qaqc_totais_dissolvidos` | `Codigo da Amostra` + `Parametro` + `Laboratorio` |
-| DBO maior que DQO | `qaqc_dbo_dqo` | `Codigo da Amostra` + `Laboratorio` |
-| Inconsistência entre espécies de Cromo | `qaqc_cromo` | `Codigo da Amostra` + `Laboratorio` |
+| Checagem | Tabela |
+|---|---|
+| Surrogate fora da faixa 80–120% | `qaqc_surrogate` |
+| Dissolvido maior que Total | `qaqc_totais_dissolvidos` |
+| DBO maior que DQO | `qaqc_dbo_dqo` |
+| Inconsistência entre espécies de Cromo | `qaqc_cromo` |
 
 Cada tabela só recebe as linhas que já estão com alguma flag disparada naquela checagem (mesmo
 filtro que vira aba no Excel consolidado de QAQC) — colunas enxutas, com nomes amigáveis
-(`Parametro`, `Nome da Amostra`, `Codigo da Amostra`, `Status` com o texto da flag, `Arquivo de
-Origem` com o `data_source` da execução que gerou a linha), sem nenhuma coluna técnica do
-pipeline.
+(`Parametro`, `Codigo da Amostra`, `Codigo do Laboratorio`, `Status` com o texto da flag,
+`Arquivo de Origem` com o `data_source` da execução que gerou a linha), sem nenhuma coluna
+técnica do pipeline.
 
 **Diferença importante na coluna `Laboratorio`**: em `03_validacoes.ipynb`, cada execução processa
-só uma fonte (`fonte` = `"api"` ou `"vsol"`), então `merge_tabela_catalogo` pode derivar
-`Laboratorio` direto do widget. Já `05_qaqc.ipynb` junta Campo + VSOL no mesmo `df_api` numa
-execução só (o widget `fonte` ali só indica qual Job disparou a rodada, não filtra dado — ver
-`README.md`, tabela de widgets) — usar o widget marcaria **todas** as linhas com o laboratório de quem disparou a
-execução, mesmo as que vieram da outra fonte. Por isso `05_qaqc.ipynb` calcula `Laboratorio` por
-linha, a partir da fonte real de cada uma (`fonte_qaqc`), e `merge_tabela_catalogo` (função
-compartilhada, duplicada nos dois notebooks) foi ajustada pra só usar o widget quando o
-DataFrame recebido **não** já traz essa coluna — preserva o comportamento de `validado`/
-`resumo_amostra`/`metodo`/`holding` (que nunca mandam a coluna) e corrige o caso do QAQC.
+só uma fonte (`fonte` = `"api"` ou `"vsol"`). Já `05_qaqc.ipynb` junta Campo + VSOL no mesmo
+`df_api` numa execução só (o widget `fonte` ali só indica qual Job disparou a rodada, não filtra
+dado — ver `README.md`, tabela de widgets) — por isso `05_qaqc.ipynb` calcula `Laboratorio` por
+linha, a partir da fonte real de cada uma (`fonte_qaqc`), em vez de usar o widget. Essa é também a
+razão de `substituir_tabela_catalogo_por_arquivo` (abaixo) receber a lista de combinações
+`(data_source, Laboratorio)` a substituir como argumento, em vez de calculá-la sozinha: em
+`03_validacoes.ipynb` é sempre uma combinação só (a execução inteira), em `05_qaqc.ipynb` pode ser
+até duas (uma por fonte).
 
-**Nova em 2026-12-21 (2)**: `03_validacoes.ipynb` passou a catalogar também as três listas de
-"problema" que antes só existiam como aba do Excel / pasta por execução:
+**Nova em 2026-12-21 (2)**: `03_validacoes.ipynb` passou a catalogar também três listas de
+"problema" que antes só existiam como aba do Excel / pasta por execução: `amostra_nao_cadastrada`,
+`parametro_fora_escopo` e `parametro_sem_mapeamento`. São listas que o time de campo corrige e
+depois reprocessa o mesmo EDD pra conferir — com MERGE normal (só insere/atualiza, nunca remove)
+a linha resolvida ficaria parada na tabela pra sempre, mostrando no Power BI um problema já
+corrigido. Isso foi o motivo original da função `substituir_tabela_catalogo_por_arquivo`, que
+depois (**2026-12-21 (3)**, abaixo) passou a ser usada em **todas** as tabelas, não só nessas três.
 
-| Base | Tabela | Chave de identificação |
-|---|---|---|
-| Amostra não cadastrada (estação sem de-para) | `amostra_nao_cadastrada` | `Codigo da Amostra` |
-| Parâmetro fora do escopo contratado | `parametro_fora_escopo` | `Codigo da Amostra` + `Parametro` |
-| Parâmetro que o de-para não reconheceu | `parametro_sem_mapeamento` | `Codigo da Amostra` + `Parametro` (nome **original**, sem correção, vindo do laboratório) |
+**Nova em 2026-12-21 (3) — consolidação final**: todas as tabelas catalogadas (as 4 originais +
+as 3 de "problema" + as 4 de QAQC) passaram a usar `substituir_tabela_catalogo_por_arquivo`,
+substituindo de vez `merge_tabela_catalogo` (removida dos dois notebooks — nenhuma tabela usa mais
+MERGE por chave). Resumo do que mudou nessa consolidação:
 
-Essas três **não** usam `merge_tabela_catalogo` — usam uma função nova,
-`substituir_tabela_catalogo_por_arquivo` (mesma célula). O motivo: são listas de problema que o
-time de campo corrige e depois reprocessa o mesmo EDD pra conferir — com o padrão de MERGE normal
-(só insere/atualiza, nunca remove, ver limitação descrita abaixo) a linha resolvida ficaria parada
-na tabela pra sempre, mostrando no Power BI um problema que já foi corrigido. Em vez de MERGE, a
-função **apaga** da tabela toda linha do mesmo `data_source` (o arquivo desta execução) +
-`Laboratorio`, e só depois insere o resultado atual daquele arquivo — reprocessar o mesmo EDD
-depois de corrigir o de-para faz a linha resolvida sumir de verdade do Power BI. Arquivos
-diferentes (outro `data_source`) nunca são tocados, então problemas de EDDs que não foram
-reprocessados continuam intactos. Ver `docs/guia-adicionar-tabela-powerbi.md`, seção 6, pra esse
-padrão alternativo.
+- **Toda tabela agora tem auto-cura**: reprocessar o mesmo arquivo (`data_source`) depois de
+  corrigir o problema faz a linha antiga sumir de verdade — não só as 3 de "problema", mas também
+  `validado`, `metodo`, `holding` e as 4 de QAQC, que antes ficavam com a limitação de nunca
+  remover uma linha (ver a seção "Limitação conhecida", abaixo — hoje só documenta a história,
+  não é mais verdade pra nenhuma tabela).
+- **`resumo_amostra` saiu do Hive** (a pedido do Sinderley) — continua existindo normalmente como
+  aba do Excel (`df_resumo_amostra`), só não tem mais tabela catalogada.
+- **Padronização de nomes de coluna em todas as tabelas "amigáveis"** (`metodo`, `holding`,
+  `parametro_fora_escopo`, `amostra_nao_cadastrada`, e as 4 de QAQC): `Codigo da Amostra` (que
+  antes vinha de `sample_id`, o código do **laboratório**) virou `Codigo do Laboratorio`;
+  `Nome da Amostra` (que vinha de `sample_name`, o código da amostra no padrão de campo) virou
+  `Codigo da Amostra`. `validado` não foi afetada — usa os nomes técnicos (`sample_id`,
+  `sample_name`) direto, sem alias amigável.
+- **`parametro_sem_mapeamento` redesenhada**: não tem mais nenhuma coluna por amostra
+  (`Codigo da/do Laboratorio`, `Resultado`) — o problema ali é identificado por
+  `Parametro Original` + `Unidade Original` + `Matriz` (é exatamente essa combinação que precisa
+  ser adicionada na planilha de de-para pra resolver, não importa em qual amostra apareceu). A aba
+  do Excel "Parametros Sem Mapeamento" também passou a mostrar só essas 3 colunas, em vez do
+  conjunto completo (~32 colunas) que mostrava antes.
+- `substituir_tabela_catalogo_por_arquivo` ganhou um parâmetro novo, `combinacoes_para_substituir`
+  (lista de pares `(data_source, Laboratorio)` a apagar antes de inserir) — em
+  `03_validacoes.ipynb` é sempre uma combinação só (`laboratorio_atual` calculado do widget
+  `fonte` + `nome_excel_exportado`); em `05_qaqc.ipynb` pode ser até duas (uma por fonte, já que
+  `df_api` ali junta Campo + VSOL), calculadas a partir do `df_api` completo — não apenas das
+  linhas com flag, pra conseguir limpar uma linha antiga mesmo quando a checagem não encontra mais
+  nenhum problema naquele arquivo. Ver `docs/guia-adicionar-tabela-powerbi.md` pro padrão
+  atualizado (agora o único documentado).
 
 Todas em `hive_metastore.<projeto>.<nome_da_tabela>`, armazenadas fisicamente em
 `SILVER/power_bi/<nome_da_tabela>` — um caminho **estável**, sem subpasta nova a cada execução.
@@ -430,23 +450,22 @@ usando `df_resumo_amostra` original, sem essa coluna. Como a tabela `resumo_amos
 sem `data_source`, o MERGE passou a rodar com
 `spark.conf.set("spark.databricks.delta.schema.autoMerge.enabled", "true")` antes do
 `.execute()`, pra deixar a coluna nova ser adicionada automaticamente ao schema da tabela (linhas
-antigas ficam com `NULL` nela) em vez de quebrar.
+antigas ficam com `NULL` nela) em vez de quebrar. (Essa parte sobre `resumo_amostra` é só
+histórico: em 2026-12-21 (3) essa tabela foi removida do Hive metastore — ver "Nova em
+2026-12-21 (3)" acima —, então hoje `resumo_amostra` só existe como aba do Excel, sem
+`data_source` nem MERGE.)
 
-**Alimentação — MERGE (upsert), não overwrite nem append simples**: a cada execução, a nova linha
-é comparada com a tabela pela chave da linha da tabela acima. Se a combinação já existir, a linha é
-**substituída** pelo dado novo; se não existir, é **inserida**. Isso faz a tabela acumular o
-histórico de todas as execuções já tratadas, sem duplicar quando a Job é rerodada pra corrigir algo
-(Station sem mapeamento, parâmetro fora do depara etc.) — o dado corrigido substitui o antigo em
-vez de ficar duplicado ao lado dele no Power BI.
+**Alimentação histórica até 2026-12-21 — MERGE (upsert), não overwrite nem append simples**: a
+cada execução, a nova linha era comparada com a tabela pela chave. Se a combinação já existisse, a
+linha era **substituída** pelo dado novo; se não, era **inserida**.
 
-**Limitação conhecida, aceita pelo Sinderley em 2026-12-17**: o MERGE nunca **remove** uma linha —
-se um problema for corrigido numa execução futura (ex.: um holding time que deixa de estar vencido
-porque a planilha de escopo foi atualizada) e a linha correspondente deixar de aparecer no
-resultado daquela execução, a linha antiga **permanece** nas tabelas `metodo`/
-`holding`/`resumo_amostra` até que a mesma chave (`Codigo da Amostra` + `Parametro` +
-`Laboratorio`, ou `Station`+`Matriz`+`Amostra`+`Laboratorio`) apareça de novo com dado atualizado.
-Não há hoje uma limpeza automática de linhas "resolvidas" — ficou como item em aberto, só a fazer
-se vier a incomodar no Power BI (ver seção 13).
+**Limitação conhecida, aceita pelo Sinderley em 2026-12-17, resolvida em 2026-12-21 (3)**: o MERGE
+nunca **removia** uma linha — se um problema fosse corrigido numa execução futura e a linha
+correspondente deixasse de aparecer no resultado daquela execução, a linha antiga **permanecia**
+na tabela até a mesma chave aparecer de novo com dado atualizado. Essa era a razão de
+`substituir_tabela_catalogo_por_arquivo` ter sido criada (ver acima) — e, com a consolidação de
+2026-12-21 (3), nenhuma tabela catalogada usa mais MERGE por chave, então essa limitação não se
+aplica a nenhuma delas hoje.
 
 **Migração das tabelas antigas (`api_*_campo`/`api_*_vsol`, e depois `api_validado`/
 `api_resumo_amostra`)**: cada revisão deixou um rastro de tabelas órfãs no Hive metastore —
