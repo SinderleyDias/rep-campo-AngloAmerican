@@ -350,6 +350,35 @@ empresa (`Catalog="hive_metastore"`, `Database=<projeto>`). Implementado na fun�
 | Método divergente | `metodo` | `Codigo da Amostra` + `Parametro` + `Laboratorio` |
 | Holding time vencido | `holding` | `Codigo da Amostra` + `Parametro` + `Laboratorio` |
 
+**Nova em 2026-12-21**: `05_qaqc.ipynb` passou a manter, no mesmo padrão, uma tabela por checagem
+de QAQC (Surrogate, Total vs. Dissolvido, DBO vs. DQO, Cromo — as checagens de Branco e
+RPD/Réplica foram removidas, por não fazerem sentido fora de uma consulta manual ao banco de
+amostras):
+
+| Checagem | Tabela | Chave do MERGE |
+|---|---|---|
+| Surrogate fora da faixa 80–120% | `qaqc_surrogate` | `Codigo da Amostra` + `Parametro` + `Laboratorio` |
+| Dissolvido maior que Total | `qaqc_totais_dissolvidos` | `Codigo da Amostra` + `Parametro` + `Laboratorio` |
+| DBO maior que DQO | `qaqc_dbo_dqo` | `Codigo da Amostra` + `Laboratorio` |
+| Inconsistência entre espécies de Cromo | `qaqc_cromo` | `Codigo da Amostra` + `Laboratorio` |
+
+Cada tabela só recebe as linhas que já estão com alguma flag disparada naquela checagem (mesmo
+filtro que vira aba no Excel consolidado de QAQC) — colunas enxutas, com nomes amigáveis
+(`Parametro`, `Nome da Amostra`, `Codigo da Amostra`, `Status` com o texto da flag, `Arquivo de
+Origem` com o `data_source` da execução que gerou a linha), sem nenhuma coluna técnica do
+pipeline.
+
+**Diferença importante na coluna `Laboratorio`**: em `03_validacoes.ipynb`, cada execução processa
+só uma fonte (`fonte` = `"api"` ou `"vsol"`), então `merge_tabela_catalogo` pode derivar
+`Laboratorio` direto do widget. Já `05_qaqc.ipynb` junta Campo + VSOL no mesmo `df_api` numa
+execução só (o widget `fonte` ali só indica qual Job disparou a rodada, não filtra dado — ver
+`README.md`, tabela de widgets) — usar o widget marcaria **todas** as linhas com o laboratório de quem disparou a
+execução, mesmo as que vieram da outra fonte. Por isso `05_qaqc.ipynb` calcula `Laboratorio` por
+linha, a partir da fonte real de cada uma (`fonte_qaqc`), e `merge_tabela_catalogo` (função
+compartilhada, duplicada nos dois notebooks) foi ajustada pra só usar o widget quando o
+DataFrame recebido **não** já traz essa coluna — preserva o comportamento de `validado`/
+`resumo_amostra`/`metodo`/`holding` (que nunca mandam a coluna) e corrige o caso do QAQC.
+
 Todas em `hive_metastore.<projeto>.<nome_da_tabela>`, armazenadas fisicamente em
 `SILVER/power_bi/<nome_da_tabela>` — um caminho **estável**, sem subpasta nova a cada execução.
 **Sem prefixo `api_`** (revisão 2026-12-17: removido a pedido do Sinderley — o dado vem tanto da
