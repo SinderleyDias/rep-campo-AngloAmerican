@@ -379,6 +379,27 @@ compartilhada, duplicada nos dois notebooks) foi ajustada pra só usar o widget 
 DataFrame recebido **não** já traz essa coluna — preserva o comportamento de `validado`/
 `resumo_amostra`/`metodo`/`holding` (que nunca mandam a coluna) e corrige o caso do QAQC.
 
+**Nova em 2026-12-21 (2)**: `03_validacoes.ipynb` passou a catalogar também as três listas de
+"problema" que antes só existiam como aba do Excel / pasta por execução:
+
+| Base | Tabela | Chave de identificação |
+|---|---|---|
+| Amostra não cadastrada (estação sem de-para) | `amostra_nao_cadastrada` | `Codigo da Amostra` |
+| Parâmetro fora do escopo contratado | `parametro_fora_escopo` | `Codigo da Amostra` + `Parametro` |
+| Parâmetro que o de-para não reconheceu | `parametro_sem_mapeamento` | `Codigo da Amostra` + `Parametro` (nome **original**, sem correção, vindo do laboratório) |
+
+Essas três **não** usam `merge_tabela_catalogo` — usam uma função nova,
+`substituir_tabela_catalogo_por_arquivo` (mesma célula). O motivo: são listas de problema que o
+time de campo corrige e depois reprocessa o mesmo EDD pra conferir — com o padrão de MERGE normal
+(só insere/atualiza, nunca remove, ver limitação descrita abaixo) a linha resolvida ficaria parada
+na tabela pra sempre, mostrando no Power BI um problema que já foi corrigido. Em vez de MERGE, a
+função **apaga** da tabela toda linha do mesmo `data_source` (o arquivo desta execução) +
+`Laboratorio`, e só depois insere o resultado atual daquele arquivo — reprocessar o mesmo EDD
+depois de corrigir o de-para faz a linha resolvida sumir de verdade do Power BI. Arquivos
+diferentes (outro `data_source`) nunca são tocados, então problemas de EDDs que não foram
+reprocessados continuam intactos. Ver `docs/guia-adicionar-tabela-powerbi.md`, seção 6, pra esse
+padrão alternativo.
+
 Todas em `hive_metastore.<projeto>.<nome_da_tabela>`, armazenadas fisicamente em
 `SILVER/power_bi/<nome_da_tabela>` — um caminho **estável**, sem subpasta nova a cada execução.
 **Sem prefixo `api_`** (revisão 2026-12-17: removido a pedido do Sinderley — o dado vem tanto da

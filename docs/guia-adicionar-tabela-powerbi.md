@@ -106,9 +106,9 @@ Internamente ela:
 - **MERGE não remove linhas**: se uma condição que gerava uma linha antes deixa de ocorrer
   numa execução futura (ex.: um dado que estava "fora do escopo" e depois foi corrigido), a
   linha antiga **não desaparece sozinha** da tabela catalogada — ela só é sobrescrita se a
-  mesma chave aparecer de novo. Se isso for um problema pro seu caso de uso, pense numa
-  estratégia de limpeza (fora do escopo deste guia — fale com quem já mexeu nisso antes de
-  implementar).
+  mesma chave aparecer de novo. Se isso for um problema pro seu caso de uso (uma lista de
+  "problema" que o time corrige e espera ver sumir do Power BI), ver seção 6 — tem um padrão
+  alternativo pronto pra isso.
 - **Projetos sem VSOL** (ex.: `1233_BKG_CDM`) usam `Laboratorio = "Campo"` sempre, já que o
   valor vem do widget `fonte` do Job, não da análise em si.
 - Dê um nome de `etapa` descritivo — ele aparece no sumário de execução (`execucao_steps`) que
@@ -116,3 +116,30 @@ Internamente ela:
 - Depois de adicionar, **documente a nova tabela** na tabela de referência da seção 8.1 de
   `docs/vsol-integracao.md` (nome, chave do MERGE, de onde vem o dado) — mantém esse histórico
   centralizado num lugar só.
+
+## 6. Alternativa: tabela de "problema que se resolve" (sem MERGE)
+
+Esse padrão serve pra uma lista de problema (ex.: amostra não cadastrada, parâmetro fora do
+escopo, parâmetro que o de-para não reconheceu) onde o time de campo corrige a causa e
+**reprocessa o mesmo arquivo** pra conferir que sumiu. Nesse caso, o MERGE da seção 2 não serve
+— ele só insere/atualiza, nunca remove (seção 5) — e a linha resolvida ficaria parada no Power BI
+pra sempre, mesmo já corrigida.
+
+A função `substituir_tabela_catalogo_por_arquivo(df, nome_tabela, etapa)` (mesma célula de
+`merge_tabela_catalogo`, ver exemplo em `03_validacoes.ipynb`) resolve isso de um jeito diferente:
+em vez de MERGE por chave, ela **apaga** da tabela toda linha com o mesmo `data_source` (o nome
+do arquivo desta execução) + `Laboratorio`, e só depois **insere** o resultado atual daquele
+arquivo. Isso exige duas coisas do seu `df`:
+
+1. Ter uma coluna `data_source` com o nome do arquivo desta execução (ex.:
+   `F.lit(nome_excel_exportado)`).
+2. Ser chamada com o mesmo nome de variável (`nome_excel_exportado`, ou equivalente) disponível
+   no escopo da função — ela usa essa variável pra saber o que apagar antes de inserir.
+
+Efeito prático: reprocessar o **mesmo** EDD depois de corrigir o problema faz a linha resolvida
+sumir de verdade da tabela. Reprocessar um EDD **diferente** nunca mexe nas linhas de outros
+arquivos — o delete é sempre restrito ao `data_source` da execução atual.
+
+Diferença de uso em relação à `merge_tabela_catalogo`: não recebe `colunas_chave` (não faz MERGE
+por chave) — a função já faz `dropDuplicates()` sozinha, pra não duplicar linha quando o mesmo
+problema aparece em mais de uma linha bruta do resultado.
