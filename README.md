@@ -76,9 +76,7 @@ Roda **depois** do `04_envio_sharepoint`, nos dois Jobs. Não tem widget `fonte`
 execução mais recente de **cada** fonte em `SILVER/api_validado/` (Campo e VSOL, quando existirem) e
 junta as duas antes de rodar as checagens, garantindo que o QAQC sempre usa o dado mais atual disponível
 de ambas, não importa qual dos dois Jobs disparou a execução. Checagens feitas: Surrogate (faixa
-80–120%), Total vs. Dissolvido, DBO vs. DQO, consistência entre espécies de Cromo, Branco (resultado
-acima do limite de quantificação) e RPD/Réplica (par de amostra ainda fixo por nome — pendente de
-generalização via coluna `parent`, ver comentário no notebook).
+80–120%), Total vs. Dissolvido, DBO vs. DQO e consistência entre espécies de Cromo.
 
 ## Widgets — dropdown sempre que o valor é um conjunto fechado
 
@@ -118,8 +116,7 @@ config, não por lógica condicional espalhada pelo código.
 - **Limite de quantificação (LQ)**: parâmetros que chegam com `"-"` (sem LQ aplicável) viram `null`
   explicitamente, em vez de lixo na coluna. E o LQ agora segue a **mesma conversão de unidade** aplicada
   ao resultado (`resultadoCorrigido`) — antes, se o resultado era convertido (ex.: µg/L → mg/L), o LQ
-  ficava pra trás na unidade antiga, invalidando qualquer comparação `value` × `quantification_limit`
-  (ex.: a checagem de Branco no QAQC).
+  ficava pra trás na unidade antiga, invalidando qualquer comparação `value` × `quantification_limit`.
 
 ## Segredos
 
