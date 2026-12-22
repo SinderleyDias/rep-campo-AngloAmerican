@@ -420,6 +420,41 @@ MERGE por chave). Resumo do que mudou nessa consolidação:
   nenhum problema naquele arquivo. Ver `docs/guia-adicionar-tabela-powerbi.md` pro padrão
   atualizado (agora o único documentado).
 
+**Nova em 2026-12-22**: duas tabelas novas, pensadas pra fechar lacunas do BI de validação
+(Power BI) que as tabelas acima não cobriam — "quantos arquivos chegaram" e "o pipeline rodou
+sem erro" não tinham fonte própria, só dava pra aproximar a partir de `validado` (que nem
+sempre existe, se o arquivo falhar antes de gerar nenhuma linha validada):
+
+| Tabela | O que é | Gravada por | Padrão de escrita |
+|---|---|---|---|
+| `arquivos` | Uma linha por arquivo recebido (`data_source`+`Laboratorio`) — contagens de amostras/resultados (repassadas de `03_validacoes.ipynb` via `taskValues`) e o link do SharePoint (`web_url` do retorno de `upload_file()`, antes descartado em texto livre) | `04_envio_sharepoint.ipynb` | `substituir_tabela_catalogo_por_arquivo` (auto-cura) |
+| `execution_log` | O log de execução que já existia (`persistir_log()`, Delta em `SILVER/execution_log`) — agora também registrada no Hive metastore, com `data_source`/`Laboratorio` por linha quando disponível | Todos os 6 notebooks (duplicado, mesmo padrão de sempre) | Append simples — é histórico, nunca é "substituído" |
+
+`arquivos` é gravada em `04_envio_sharepoint.ipynb`, não em `03_validacoes.ipynb`, de propósito:
+é o único lugar do pipeline que já tem o retorno do `upload_file()` (com o `web_url`), e `03` não
+tem motivo pra saber nada sobre SharePoint. As contagens (`qtd_amostras`, `qtd_resultados_total`,
+`qtd_resultados_validado`) são calculadas em `03_validacoes.ipynb` (onde já existem
+`df_formatado_1`/`df_formatado_final`) e repassadas por `dbutils.jobs.taskValues.set` — mesmo
+mecanismo já usado por `output_filename`/`arquivo_bruto` entre `01` e `02`/`04`. **Pendente**: o
+`taskKey` usado em `04_envio_sharepoint.ipynb` pra ler esses valores (`TASK_KEY_VALIDACOES`, hoje
+com o palpite `"03_validacoes"`) precisa ser confirmado contra o nome real da task no Job do
+Databricks (Campo e VSOL) — ver comentário no notebook; enquanto não confirmado,
+`debugValue=0` evita que a leitura errada derrube o envio ao SharePoint, só deixa as contagens
+zeradas naquela execução.
+
+`execution_log` não usa `substituir_tabela_catalogo_por_arquivo` — continua um log histórico
+(append simples, nunca apaga linha antiga), só passou a ter `CREATE TABLE ... USING DELTA
+LOCATION` (uma vez, se ainda não existir) pra aparecer em `Databricks.Catalogs` como as demais.
+**`data_source` nem sempre é o mesmo valor que as tabelas acima usam pra essa chave**: em
+`01_extracao_api.ipynb`/`01_extracao_excel.ipynb` e `02_limpeza.ipynb`, que rodam antes de
+`nome_excel_exportado` existir, é o nome da pasta do Bronze (`nome_pasta`/`output_filename`,
+formato `apiCAMPO_..._.../vsolSITE_...`) — **não** o nome do Excel final
+(`Dados_Tratados_*.xlsx`) usado a partir de `03_validacoes.ipynb` em diante. Pensado só pra
+monitorar a saúde do pipeline (etapa por etapa, sucesso/aviso/erro), não pra cruzar com as
+outras tabelas catalogadas pelo mesmo `data_source` — quem precisar disso tem que tratar as duas
+"eras" de nome separadamente. Em `05_qaqc.ipynb`, que junta Campo + VSOL numa execução só,
+`data_source` fica sempre nulo (só `Laboratorio`, a partir do widget `fonte` que disparou o Run).
+
 Todas em `hive_metastore.<projeto>.<nome_da_tabela>`, armazenadas fisicamente em
 `SILVER/power_bi/<nome_da_tabela>` — um caminho **estável**, sem subpasta nova a cada execução.
 **Sem prefixo `api_`** (revisão 2026-12-17: removido a pedido do Sinderley — o dado vem tanto da
