@@ -111,6 +111,63 @@ def download_file(
         session.close()
 
 
+def list_files_in_folder(
+    folder_path: str,
+    token: Optional[str] = None,
+) -> list:
+    """
+    Lista os arquivos (nao-pastas) de uma pasta do SharePoint.
+
+    Util pra levantar todos os arquivos ja pousados numa pasta (ex.: reprocessar em lote
+    todo o historico de EDDs brutos da VSOL). Credenciais carregadas automaticamente de
+    .env ou Databricks Secrets.
+
+    Args:
+        folder_path: Caminho da pasta no SharePoint (ex: "General/.../EDDs Brutos Recebidos")
+        token: Bearer token (opcional -- gerado automaticamente se nao fornecido)
+
+    Returns:
+        Lista de dicts, um por arquivo, ordenada por nome:
+            [{"name": ..., "size_bytes": ..., "last_modified": ..., "web_url": ...}, ...]
+        Subpastas dentro de folder_path sao ignoradas (so retorna itens com 'file').
+
+    Example:
+        arquivos = list_files_in_folder("General/.../EDDs Brutos Recebidos")
+        for a in arquivos:
+            print(a["name"])
+    """
+
+    if not token:
+        token = get_token()
+
+    drive_id = _get_drive_id()
+
+    session = create_session()
+    headers = {"Authorization": f"Bearer {token}"}
+
+    path_encoded = quote(folder_path, safe="/")
+    url = f"https://graph.microsoft.com/v1.0/drives/{drive_id}/root:/{path_encoded}:/children?$top=200"
+
+    arquivos = []
+    try:
+        while url:
+            resp = session.get(url, headers=headers, timeout=30)
+            resp.raise_for_status()
+            data = resp.json()
+            for item in data.get("value", []):
+                if "file" in item:
+                    arquivos.append({
+                        "name": item["name"],
+                        "size_bytes": item.get("size"),
+                        "last_modified": item.get("lastModifiedDateTime"),
+                        "web_url": item.get("webUrl"),
+                    })
+            url = data.get("@odata.nextLink")
+        return sorted(arquivos, key=lambda a: a["name"])
+    finally:
+        session.close()
+
+
 def download_file_by_name(
     folder_path: str,
     filename: str,

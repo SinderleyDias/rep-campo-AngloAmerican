@@ -40,7 +40,7 @@ Configuração:
 """
 
 from .auth import get_token
-from .download import download_file, download_file_by_name
+from .download import download_file, download_file_by_name, list_files_in_folder
 from .upload import upload_file
 from .utils import parse_sharepoint_url, get_dbutils
 
@@ -48,6 +48,7 @@ __all__ = [
     "get_token",
     "download_file",
     "download_file_by_name",
+    "list_files_in_folder",
     "upload_file",
     "parse_sharepoint_url",
     "get_dbutils",
