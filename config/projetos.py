@@ -68,9 +68,6 @@ PROJETOS = {
             "General/06 - Análise de dados/Suporte Digital/Barro Alto/"
             "Investigação Confirmatória/QAQC"
         ),
-        # Amostras com duplicidade conhecida na fonte -- excluídas das checagens de Total/Dissolvido
-        # e Cromo (ver notebook 05_qaqc.ipynb)
-        "qaqc_amostras_excluir": ["1233-AA-BA-05-ASUB-230726", "1233-AA-BA-06-ASUB-230726"],
 
         "link_base_teams": (
             "https://waterltda.sharepoint.com/:f:/r/sites/1233_BR_SE_AA_PGRH_GAC_BACKGROUND/"
